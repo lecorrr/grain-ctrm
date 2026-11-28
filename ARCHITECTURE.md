@@ -116,6 +116,7 @@ source is a new class there and a new value of `MARKET_DATA_PROVIDER`.
 | Price file to database | a partial or wrong curve valuing positions | the whole file is refused on any bad line |
 | Running queries | one slow statement holding a connection | `statement_timeout` per process type |
 | Dependencies and CI | a poisoned package or action | lock files, `npm ci` without install scripts, actions pinned to commits, audits and a secret scan in CI, a week's delay on updates |
+| Django admin | password guessing on its sign-in page, which is not throttled | accepted for local use; in production serve `/admin/` on a private network only |
 
 Not covered here: the production TLS setup, backups and a real attacker's test.
 
