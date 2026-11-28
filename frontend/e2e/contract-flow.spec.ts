@@ -1,8 +1,8 @@
-import { Page, expect, test } from '@playwright/test';
+import { Page } from '@playwright/test';
 
 import { PositionReport } from '../src/app/core/api';
 import { formatMonth, formatNetTonnes } from '../src/app/core/format';
-import { apiGet, monthAhead, signIn, today } from './support';
+import { apiGet, expect, monthAhead, signIn, test, today } from './support';
 
 test('a trader books a purchase, confirms it and records deliveries', async ({ page }) => {
   await signIn(page, 'trader');
@@ -12,7 +12,9 @@ test('a trader books a purchase, confirms it and records deliveries', async ({ p
 
   await page.getByRole('link', { name: 'Contracts', exact: true }).click();
   await page.getByRole('link', { name: 'New contract' }).click();
-  await page.getByLabel('Purchase').check();
+  // Until the form replaces the list, the list's side filter matches "Purchase" too.
+  await expect(page.getByRole('heading', { name: 'New contract', level: 1 })).toBeVisible();
+  await page.getByRole('radio', { name: 'Purchase' }).check();
   await page.getByLabel('Book').selectOption({ label: 'Export wheat' });
   await page.getByLabel('Counterparty').selectOption({ label: 'Harbour Grain Export' });
   await page.getByLabel('Commodity').selectOption('WHEAT');
@@ -48,7 +50,7 @@ test('a draft can be cancelled after a second click', async ({ page }) => {
   await signIn(page, 'trader');
   const month = monthAhead(10);
   await page.goto('/contracts/new');
-  await page.getByLabel('Sale').check();
+  await page.getByRole('radio', { name: 'Sale' }).check();
   await page.getByLabel('Book').selectOption({ label: 'Feed grains' });
   await page.getByLabel('Counterparty').selectOption({ label: 'Baltic Feed Partners' });
   await page.getByLabel('Commodity').selectOption('CORN');

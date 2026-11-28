@@ -1,7 +1,5 @@
-import { expect, test } from '@playwright/test';
-
 import { Book, Contract, CursorPage } from '../src/app/core/api';
-import { PASSWORD, apiGet, signIn } from './support';
+import { PASSWORD, apiGet, expect, signIn, test } from './support';
 
 test("a trader cannot open a contract in someone else's book", async ({ browser }) => {
   const risk = await (await browser.newContext()).newPage();

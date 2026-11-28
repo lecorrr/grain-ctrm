@@ -1,6 +1,4 @@
-import { expect, test } from '@playwright/test';
-
-import { signIn } from './support';
+import { expect, signIn, test } from './support';
 
 test('a trader sees the books they trade in, by commodity and month', async ({ page }) => {
   await signIn(page, 'trader');
