@@ -93,6 +93,8 @@ services:
     <<: *backend
     environment:
       <<: *backend-env
+      # gunicorn reads its worker count from here.
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-3}
       # One metrics directory shared by the gunicorn workers; a fresh tmpfs at every start.
       PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
     tmpfs:

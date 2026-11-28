@@ -116,6 +116,7 @@ Performance work has its own database and commands; see
 | `LOGIN_THROTTLE_RATE` | `10/min` | sign-in attempts per client address |
 | `NUM_PROXIES` | `0` | proxies in front of the app; their `X-Forwarded-For` and `X-Forwarded-Proto` are trusted |
 | `SENTRY_DSN` | empty | report errors to Sentry when set |
+| `WEB_CONCURRENCY` | `3` in Compose | gunicorn worker processes |
 
 A price file has the header `commodity,delivery_month,price`, one row per commodity and
 month (`WHEAT,2027-03,231.25`). A file with any bad line is refused whole.
