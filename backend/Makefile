@@ -13,7 +13,8 @@ RUN := uv run --locked
 MANAGE := $(RUN) python manage.py
 TEST_SETTINGS := --settings=grain_ctrm.test_settings
 
-.PHONY: install check lint fmt types imports migrations schema test audit run worker beat seed
+.PHONY: install check lint fmt types imports migrations schema test audit run worker beat seed \
+	perf-load perf
 
 install:
 	uv sync --locked
@@ -61,3 +62,15 @@ beat:
 seed:
 	$(APP_ENV) $(MANAGE) migrate --noinput
 	$(APP_ENV) $(MANAGE) seed_demo
+
+## Performance work runs on its own database, ctrm_perf, with 300,000 contracts.
+PERF_DATABASE_URL ?= postgres://ctrm:$(POSTGRES_PASSWORD)@127.0.0.1:5438/ctrm_perf
+PERF_ENV := $(APP_ENV) DATABASE_URL=$(PERF_DATABASE_URL) DB_STATEMENT_TIMEOUT_MS=0
+
+perf-load:
+	docker compose -f ../compose.yaml exec -T postgres createdb -U ctrm ctrm_perf
+	$(PERF_ENV) $(MANAGE) migrate --noinput
+	$(PERF_ENV) $(MANAGE) seed_volume
+
+perf:
+	$(PERF_ENV) $(MANAGE) perf_report --runs 15 --plans-dir ../docs/perf/plans
