@@ -1,0 +1,12 @@
+# gitleaks' default rules, plus values this repository uses on purpose: placeholder
+# passwords for tests, demo data and CI, and Django migration names.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Placeholders and migration names"
+regexes = [
+    '''^demo-password-2026$''',
+    '''^[a-z0-9-]*-not-a-secret$''',
+    '''^\d{4}_[a-z0-9_]+$''',
+]
