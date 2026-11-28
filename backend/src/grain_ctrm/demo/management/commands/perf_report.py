@@ -49,6 +49,9 @@ from grain_ctrm.trading.serializers import ContractSerializer
 from grain_ctrm.trading.tasks import reconcile_delivered_quantities
 
 WARM_UP_RUNS = 2
+_EXPLAINABLE = re.compile(
+    r"\s*(SELECT|INSERT|UPDATE|DELETE|MERGE|WITH|VALUES|DECLARE)\b", re.IGNORECASE
+)
 DEEP_PAGE_ROW = 150_000
 
 # The alternative to keeping delivered_quantity on the contract: sum the deliveries on read.
@@ -158,8 +161,13 @@ def _explain_slowest_statement(run: Callable[[], object]) -> str:
         run()
         transaction.set_rollback(True)
     statements = [query["sql"] for query in captured.captured_queries]
-    timings = [float(query["time"]) for query in captured.captured_queries]
-    slowest = timings.index(max(timings))
+    # Savepoints and SET can be the slowest on tiny data, but EXPLAIN does not take them.
+    explainable = [
+        (float(query["time"]), index)
+        for index, query in enumerate(captured.captured_queries)
+        if _EXPLAINABLE.match(query["sql"])
+    ]
+    slowest = max(explainable)[1]
     plan = ""
     with transaction.atomic(), connection.cursor() as cursor:
         for index, sql in enumerate(statements):
