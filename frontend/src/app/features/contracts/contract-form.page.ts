@@ -24,6 +24,20 @@ import { FieldErrors, errorMessage, fieldErrors } from '../../core/errors';
 import { PERCENT, TONNES, USD } from '../../core/patterns';
 import { ContractsApi } from './contracts.api';
 
+type FieldName = keyof ContractFormPage['form']['controls'];
+
+/** What each field needs, shown under it once it was touched and is still invalid. */
+const FIELD_HINTS: Partial<Record<FieldName, string>> = {
+  book: 'Choose one of your books.',
+  counterparty: 'Choose a counterparty.',
+  commodity: 'Choose a commodity.',
+  quantity: 'Tonnes, with up to 3 decimals after a dot, such as 1250.5.',
+  tolerance_pct: 'A percentage below 100, with up to 2 decimals, such as 5.',
+  price: 'USD per tonne, with up to 2 decimals after a dot, such as 231.50.',
+  delivery_from: 'Pick the first day of delivery.',
+  delivery_to: 'Pick the last day of delivery.',
+};
+
 @Component({
   selector: 'app-contract-form-page',
   imports: [ReactiveFormsModule, RouterLink],
@@ -63,9 +77,20 @@ export class ContractFormPage {
   protected readonly error = signal<string | null>(null);
   protected readonly saving = signal(false);
 
-  protected invalid(name: keyof typeof this.form.controls): boolean {
+  protected invalid(name: FieldName): boolean {
     const control = this.form.controls[name];
     return (control.invalid && control.touched) || name in this.serverErrors();
+  }
+
+  /** The server's messages for a field, or what the field needs if it fails its own checks. */
+  protected messages(name: FieldName): string[] {
+    const fromServer = this.serverErrors()[name];
+    if (fromServer) {
+      return fromServer;
+    }
+    const control = this.form.controls[name];
+    const hint = FIELD_HINTS[name];
+    return control.invalid && control.touched && hint ? [hint] : [];
   }
 
   protected submit(): void {

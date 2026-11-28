@@ -24,7 +24,7 @@
             <option [ngValue]="book.id">{{ book.name }}</option>
           }
         </select>
-        @for (message of serverErrors()['book']; track message) {
+        @for (message of messages('book'); track message) {
           <span class="field-error">{{ message }}</span>
         }
       </label>
@@ -36,7 +36,7 @@
             <option [ngValue]="item.id">{{ item.name }}</option>
           }
         </select>
-        @for (message of serverErrors()['counterparty']; track message) {
+        @for (message of messages('counterparty'); track message) {
           <span class="field-error">{{ message }}</span>
         }
       </label>
@@ -48,6 +48,9 @@
             <option [value]="item.code">{{ item.code }}, {{ item.name }}</option>
           }
         </select>
+        @for (message of messages('commodity'); track message) {
+          <span class="field-error">{{ message }}</span>
+        }
       </label>
       <label class="field">
         Quantity, t
@@ -56,7 +59,7 @@
           inputmode="decimal"
           [attr.aria-invalid]="invalid('quantity')"
         />
-        @for (message of serverErrors()['quantity']; track message) {
+        @for (message of messages('quantity'); track message) {
           <span class="field-error">{{ message }}</span>
         }
       </label>
@@ -67,14 +70,14 @@
           inputmode="decimal"
           [attr.aria-invalid]="invalid('tolerance_pct')"
         />
-        @for (message of serverErrors()['tolerance_pct']; track message) {
+        @for (message of messages('tolerance_pct'); track message) {
           <span class="field-error">{{ message }}</span>
         }
       </label>
       <label class="field">
         Price, USD/t
         <input formControlName="price" inputmode="decimal" [attr.aria-invalid]="invalid('price')" />
-        @for (message of serverErrors()['price']; track message) {
+        @for (message of messages('price'); track message) {
           <span class="field-error">{{ message }}</span>
         }
       </label>
@@ -93,6 +96,9 @@
           formControlName="delivery_from"
           [attr.aria-invalid]="invalid('delivery_from')"
         />
+        @for (message of messages('delivery_from'); track message) {
+          <span class="field-error">{{ message }}</span>
+        }
       </label>
       <label class="field">
         Delivery to
@@ -101,7 +107,7 @@
           formControlName="delivery_to"
           [attr.aria-invalid]="invalid('delivery_to')"
         />
-        @for (message of serverErrors()['delivery_to']; track message) {
+        @for (message of messages('delivery_to'); track message) {
           <span class="field-error">{{ message }}</span>
         }
       </label>
