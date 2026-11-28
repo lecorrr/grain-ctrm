@@ -99,7 +99,8 @@ services:
       PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
     tmpfs:
       - /tmp
-      - /tmp/prometheus
+      # Owned by the app's user, or the workers cannot create their metric files.
+      - /tmp/prometheus:uid=10001,gid=10001,mode=0700
     healthcheck:
       test:
         - CMD

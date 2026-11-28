@@ -85,14 +85,8 @@ def test_json_log_lines_carry_extra_fields() -> None:
     assert line["version"] == "1.2.3"
 
 
-@pytest.mark.parametrize(
-    ("variable", "value", "message"),
-    [
-        ("MARKET_DATA_PROVIDER", "bloomberg", "MARKET_DATA_PROVIDER must be"),
-        ("DJANGO_SECRET_KEY", None, "DJANGO_SECRET_KEY"),
-    ],
-)
-def test_bad_configuration_stops_startup(variable: str, value: str | None, message: str) -> None:
+def _load_settings(variable: str, value: str | None) -> subprocess.CompletedProcess[str]:
+    """Import the settings in a fresh interpreter, with one variable set or removed."""
     env = os.environ | {
         "DJANGO_SECRET_KEY": "x",
         "DATABASE_URL": "postgres://u:p@localhost/db",
@@ -102,8 +96,7 @@ def test_bad_configuration_stops_startup(variable: str, value: str | None, messa
         del env[variable]
     else:
         env[variable] = value
-
-    result = subprocess.run(
+    return subprocess.run(
         [sys.executable, "-c", "import grain_ctrm.settings"],
         env=env,
         capture_output=True,
@@ -111,8 +104,40 @@ def test_bad_configuration_stops_startup(variable: str, value: str | None, messa
         check=False,
     )
 
+
+@pytest.mark.parametrize(
+    ("variable", "value", "message"),
+    [
+        ("MARKET_DATA_PROVIDER", "bloomberg", "MARKET_DATA_PROVIDER must be"),
+        ("DJANGO_SECRET_KEY", None, "DJANGO_SECRET_KEY"),
+        ("PROMETHEUS_MULTIPROC_DIR", "/nonexistent/metrics", "PROMETHEUS_MULTIPROC_DIR="),
+    ],
+)
+def test_bad_configuration_stops_startup(variable: str, value: str | None, message: str) -> None:
+    result = _load_settings(variable, value)
+
     assert result.returncode != 0
     assert message in result.stderr
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root may write to any directory")
+def test_metrics_directory_the_workers_cannot_write_stops_startup(tmp_path: Path) -> None:
+    # As in a container whose tmpfs belongs to root: every request would fail to record
+    # its metrics and answer 500 while the health check, which records none, stays green.
+    tmp_path.chmod(0o555)
+    try:
+        result = _load_settings("PROMETHEUS_MULTIPROC_DIR", str(tmp_path))
+    finally:
+        tmp_path.chmod(0o755)
+
+    assert result.returncode != 0
+    assert "PROMETHEUS_MULTIPROC_DIR=" in result.stderr
+
+
+def test_writable_metrics_directory_is_accepted(tmp_path: Path) -> None:
+    result = _load_settings("PROMETHEUS_MULTIPROC_DIR", str(tmp_path))
+
+    assert result.returncode == 0, result.stderr
 
 
 def test_metrics_merge_gunicorn_workers_from_the_shared_directory(

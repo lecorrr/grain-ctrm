@@ -133,6 +133,7 @@ list can be shared.
 - One JSON log line per request with a request id (taken from nginx), route, status,
   duration and SQL statement count. The id is returned in `X-Request-ID`.
 - `/metrics` for Prometheus: requests, latency and SQL statements per request, by route.
-  gunicorn workers share one metrics directory so a scrape sees all of them.
+  gunicorn workers share one metrics directory so a scrape sees all of them; the app does not
+  start if it cannot write there.
 - `/healthz` says the process is up; `/readyz` checks PostgreSQL and Redis.
 - PostgreSQL in Compose preloads `pg_stat_statements`.

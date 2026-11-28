@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import django_stubs_ext
@@ -185,6 +186,15 @@ MARKET_DATA_DIR = env.path("MARKET_DATA_DIR", default=str(PROJECT_DIR / "market-
 if MARKET_DATA_PROVIDER not in {"synthetic", "csv"}:
     raise ImproperlyConfigured(
         f"MARKET_DATA_PROVIDER must be 'synthetic' or 'csv', got {MARKET_DATA_PROVIDER!r}"
+    )
+
+# gunicorn workers share request metrics through files in this directory. One they cannot
+# write to would fail every request but not the health check, so it stops startup instead.
+metrics_dir = env.str("PROMETHEUS_MULTIPROC_DIR", default="")
+if metrics_dir and not (Path(metrics_dir).is_dir() and os.access(metrics_dir, os.W_OK | os.X_OK)):
+    raise ImproperlyConfigured(
+        f"PROMETHEUS_MULTIPROC_DIR={metrics_dir} must be a directory "
+        f"that user {os.getuid()} can write to"
     )
 
 LOGGING = {
