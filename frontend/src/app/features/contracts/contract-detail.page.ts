@@ -17,6 +17,7 @@ import { FieldErrors, errorMessage, fieldErrors } from '../../core/errors';
 import { today } from '../../core/format';
 import { DayPipe, MonthPipe, PricePipe, TonnesPipe } from '../../core/format.pipes';
 import { TICKET, TONNES } from '../../core/patterns';
+import { contractActions } from './contract-actions';
 import { ContractAction, ContractsApi } from './contracts.api';
 import { DeliveryProgress } from './delivery-progress';
 
@@ -53,6 +54,10 @@ export class ContractDetailPage {
       contract !== undefined &&
       (this.books.value() ?? []).some((book) => book.id === contract.book.id && book.can_trade)
     );
+  });
+  protected readonly actions = computed(() => {
+    const contract = this.contract.value();
+    return contract === undefined ? null : contractActions(contract);
   });
   protected readonly notFound = computed(() => {
     const error = this.contract.error();

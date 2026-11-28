@@ -23,19 +23,19 @@
           {{ c.incoterm }}
         </p>
       </div>
-      @if (canTrade()) {
+      @if (canTrade() && actions(); as can) {
         <div class="actions">
-          @if (c.status === 'draft') {
+          @if (can.confirm) {
             <button type="button" [disabled]="busy()" (click)="act(c, 'confirm')">
               Confirm contract
             </button>
           }
-          @if (c.status === 'confirmed') {
+          @if (can.complete) {
             <button type="button" [disabled]="busy()" (click)="act(c, 'complete')">
               Complete contract
             </button>
           }
-          @if (c.status === 'draft' || c.status === 'confirmed') {
+          @if (can.cancel) {
             @if (confirmingCancel()) {
               <span class="confirm-cancel">
                 Cancel {{ c.reference }}?

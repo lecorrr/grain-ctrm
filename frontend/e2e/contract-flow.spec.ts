@@ -35,6 +35,9 @@ test('a trader books a purchase, confirms it and records deliveries', async ({ p
   await page.getByRole('button', { name: 'Record delivery' }).click();
   await expect(page.getByRole('cell', { name: ticket })).toBeVisible();
   await expect(page.getByText('Delivered 60.000 t of 100.000 t.')).toBeVisible();
+  // Below the 95 t minimum and partly delivered: neither completing nor cancelling can succeed.
+  await expect(page.getByRole('button', { name: 'Complete contract' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cancel contract' })).toHaveCount(0);
 
   await page.getByLabel('Weighbridge ticket').fill(`${ticket}-2`);
   await page.getByLabel('Net weight, t').fill('50');
