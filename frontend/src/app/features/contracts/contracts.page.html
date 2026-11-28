@@ -1,0 +1,118 @@
+<section class="page">
+  <header class="page-head">
+    <div>
+      <h1>Contracts</h1>
+      <p class="muted">Newest first.</p>
+    </div>
+    @if (canCreate()) {
+      <a class="button" routerLink="/contracts/new">New contract</a>
+    }
+  </header>
+
+  <div class="toolbar filters">
+    <label class="field">
+      Status
+      <select #statusSelect (change)="filter('status', statusSelect.value)">
+        <option value="">Any</option>
+        @for (option of statuses; track option) {
+          <option [value]="option" [selected]="status() === option">{{ option }}</option>
+        }
+      </select>
+    </label>
+    <label class="field">
+      Side
+      <select #sideSelect (change)="filter('side', sideSelect.value)">
+        <option value="">Both</option>
+        <option value="buy" [selected]="side() === 'buy'">Purchases</option>
+        <option value="sell" [selected]="side() === 'sell'">Sales</option>
+      </select>
+    </label>
+    <label class="field">
+      Commodity
+      <select #commoditySelect (change)="filter('commodity', commoditySelect.value)">
+        <option value="">Any</option>
+        @for (item of commodities.value() ?? []; track item.id) {
+          <option [value]="item.code" [selected]="commodity() === item.code">
+            {{ item.code }}
+          </option>
+        }
+      </select>
+    </label>
+    <label class="field">
+      Delivery month
+      <input
+        #monthInput
+        type="month"
+        [value]="month()?.slice(0, 7) ?? ''"
+        (change)="filterMonth(monthInput.value)"
+      />
+    </label>
+    <label class="field">
+      Book
+      <select #bookSelect (change)="filter('book', bookSelect.value)">
+        <option value="">Any</option>
+        @for (item of books.value() ?? []; track item.id) {
+          <option [value]="item.id" [selected]="book() === '' + item.id">{{ item.name }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (firstPage.error(); as error) {
+    <p class="notice error" role="alert">{{ errorMessage(error) }}</p>
+  } @else if (firstPage.hasValue()) {
+    @if (contracts().length === 0) {
+      <p class="notice">No contracts match these filters.</p>
+    } @else {
+      <div class="panel scroll-x">
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">Contract</th>
+              <th scope="col">Counterparty</th>
+              <th scope="col">Commodity</th>
+              <th scope="col" class="num">Quantity</th>
+              <th scope="col" class="num">Price, USD/t</th>
+              <th scope="col">Delivery</th>
+              <th scope="col" class="num">Delivered</th>
+              <th scope="col">Book</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (contract of contracts(); track contract.id) {
+              <tr>
+                <td>
+                  <a [routerLink]="['/contracts', contract.id]">{{ contract.reference }}</a>
+                  <span class="sub">{{ contract.side === 'buy' ? 'Purchase' : 'Sale' }}</span>
+                </td>
+                <td>{{ contract.counterparty.name }}</td>
+                <td>{{ contract.commodity.code }}</td>
+                <td class="num">{{ contract.quantity | tonnes }}</td>
+                <td class="num">{{ contract.price | price }}</td>
+                <td>{{ contract.delivery_month | month }}</td>
+                <td class="num">{{ contract.delivered_quantity | tonnes }}</td>
+                <td>{{ contract.book.name }}</td>
+                <td>
+                  <span class="status" [class]="contract.status">{{ contract.status }}</span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (loadMoreError(); as message) {
+        <p class="notice error" role="alert">{{ message }}</p>
+      }
+      @if (next()) {
+        <p>
+          <button type="button" class="secondary" [disabled]="loadingMore()" (click)="loadMore()">
+            Load more contracts
+          </button>
+        </p>
+      }
+    }
+  } @else {
+    <p class="muted">Loading contracts</p>
+  }
+</section>

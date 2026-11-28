@@ -1,0 +1,118 @@
+<section class="page">
+  <header class="page-head">
+    <div>
+      <h1>New contract</h1>
+      <p class="muted">
+        Saved as a draft. Confirming it, on the next page, checks the credit limit.
+      </p>
+    </div>
+  </header>
+
+  <form class="panel form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <fieldset class="side">
+      <legend>Side</legend>
+      <label><input type="radio" formControlName="side" value="buy" /> Purchase</label>
+      <label><input type="radio" formControlName="side" value="sell" /> Sale</label>
+    </fieldset>
+
+    <div class="form-grid">
+      <label class="field">
+        Book
+        <select formControlName="book" [attr.aria-invalid]="invalid('book')">
+          <option [ngValue]="0" disabled>Choose a book</option>
+          @for (book of tradableBooks(); track book.id) {
+            <option [ngValue]="book.id">{{ book.name }}</option>
+          }
+        </select>
+        @for (message of serverErrors()['book']; track message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </label>
+      <label class="field">
+        Counterparty
+        <select formControlName="counterparty" [attr.aria-invalid]="invalid('counterparty')">
+          <option [ngValue]="0" disabled>Choose a counterparty</option>
+          @for (item of counterparties.value()?.results ?? []; track item.id) {
+            <option [ngValue]="item.id">{{ item.name }}</option>
+          }
+        </select>
+        @for (message of serverErrors()['counterparty']; track message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </label>
+      <label class="field">
+        Commodity
+        <select formControlName="commodity" [attr.aria-invalid]="invalid('commodity')">
+          <option value="" disabled>Choose a commodity</option>
+          @for (item of commodities.value() ?? []; track item.id) {
+            <option [value]="item.code">{{ item.code }}, {{ item.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        Quantity, t
+        <input
+          formControlName="quantity"
+          inputmode="decimal"
+          [attr.aria-invalid]="invalid('quantity')"
+        />
+        @for (message of serverErrors()['quantity']; track message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </label>
+      <label class="field">
+        Tolerance, %
+        <input
+          formControlName="tolerance_pct"
+          inputmode="decimal"
+          [attr.aria-invalid]="invalid('tolerance_pct')"
+        />
+        @for (message of serverErrors()['tolerance_pct']; track message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </label>
+      <label class="field">
+        Price, USD/t
+        <input formControlName="price" inputmode="decimal" [attr.aria-invalid]="invalid('price')" />
+        @for (message of serverErrors()['price']; track message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </label>
+      <label class="field">
+        Incoterm
+        <select formControlName="incoterm">
+          @for (term of incoterms; track term) {
+            <option [value]="term">{{ term }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        Delivery from
+        <input
+          type="date"
+          formControlName="delivery_from"
+          [attr.aria-invalid]="invalid('delivery_from')"
+        />
+      </label>
+      <label class="field">
+        Delivery to
+        <input
+          type="date"
+          formControlName="delivery_to"
+          [attr.aria-invalid]="invalid('delivery_to')"
+        />
+        @for (message of serverErrors()['delivery_to']; track message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </label>
+    </div>
+
+    @if (error(); as message) {
+      <p class="notice error" role="alert">{{ message }}</p>
+    }
+    <div class="actions">
+      <button type="submit" [disabled]="saving()">Save draft</button>
+      <a class="button secondary" routerLink="/contracts">Back to contracts</a>
+    </div>
+  </form>
+</section>

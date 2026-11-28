@@ -1,0 +1,22 @@
+<header class="bar">
+  <a class="brand" routerLink="/positions">
+    <img src="favicon.svg" alt="" width="24" height="24" />
+    grain-ctrm
+  </a>
+  <nav aria-label="Main">
+    <a routerLink="/positions" routerLinkActive="active" ariaCurrentWhenActive="page">Positions</a>
+    <a routerLink="/contracts" routerLinkActive="active" ariaCurrentWhenActive="page">Contracts</a>
+  </nav>
+  @if (auth.user(); as user) {
+    <div class="who">
+      <span>
+        <strong>{{ user.full_name || user.username }}</strong>
+        <span class="muted">{{ user.roles.join(', ') }}</span>
+      </span>
+      <button type="button" class="secondary" (click)="signOut()">Sign out</button>
+    </div>
+  }
+</header>
+<main>
+  <router-outlet />
+</main>

@@ -1,0 +1,190 @@
+<section class="page">
+  @if (notFound()) {
+    <h1>Contract not found</h1>
+    <p>
+      There is no contract with this number in the books you can see.
+      <a routerLink="/contracts">Back to contracts</a>.
+    </p>
+  } @else if (contract.error(); as error) {
+    <p class="notice error" role="alert">{{ errorMessage(error) }}</p>
+  } @else if (contract.value(); as c) {
+    <header class="page-head">
+      <div>
+        <p class="muted">
+          <a routerLink="/contracts">Contracts</a>
+        </p>
+        <h1>
+          {{ c.reference }}
+          <span class="status" [class]="c.status">{{ c.status }}</span>
+        </h1>
+        <p class="lead">
+          {{ c.side === 'buy' ? 'Purchase from' : 'Sale to' }} {{ c.counterparty.name }} of
+          {{ c.quantity | tonnes }} {{ c.commodity.code }} at {{ c.price | price }} USD/t,
+          {{ c.incoterm }}
+        </p>
+      </div>
+      @if (canTrade()) {
+        <div class="actions">
+          @if (c.status === 'draft') {
+            <button type="button" [disabled]="busy()" (click)="act(c, 'confirm')">
+              Confirm contract
+            </button>
+          }
+          @if (c.status === 'confirmed') {
+            <button type="button" [disabled]="busy()" (click)="act(c, 'complete')">
+              Complete contract
+            </button>
+          }
+          @if (c.status === 'draft' || c.status === 'confirmed') {
+            @if (confirmingCancel()) {
+              <span class="confirm-cancel">
+                Cancel {{ c.reference }}?
+                <button type="button" class="danger" [disabled]="busy()" (click)="act(c, 'cancel')">
+                  Yes, cancel it
+                </button>
+                <button type="button" class="secondary" (click)="confirmingCancel.set(false)">
+                  Keep it
+                </button>
+              </span>
+            } @else {
+              <button type="button" class="secondary" (click)="confirmingCancel.set(true)">
+                Cancel contract
+              </button>
+            }
+          }
+        </div>
+      }
+    </header>
+
+    @if (actionError(); as message) {
+      <p class="notice error" role="alert">{{ message }}</p>
+    }
+
+    <div class="columns">
+      <section class="panel terms">
+        <h2>Terms</h2>
+        <dl>
+          <div>
+            <dt>Book</dt>
+            <dd>{{ c.book.name }}</dd>
+          </div>
+          <div>
+            <dt>Delivery</dt>
+            <dd>{{ c.delivery_from | day }} to {{ c.delivery_to | day }}</dd>
+          </div>
+          <div>
+            <dt>Position month</dt>
+            <dd>{{ c.delivery_month | month }}</dd>
+          </div>
+          <div>
+            <dt>Tolerance</dt>
+            <dd>{{ c.tolerance_pct }}%, more or less</dd>
+          </div>
+          <div>
+            <dt>Still to deliver</dt>
+            <dd>{{ c.open_quantity | tonnes }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="panel progress">
+        <h2>Deliveries</h2>
+        <app-delivery-progress
+          [quantity]="c.quantity"
+          [delivered]="c.delivered_quantity"
+          [minQuantity]="c.min_quantity"
+          [maxQuantity]="c.max_quantity"
+        />
+
+        @if (canTrade() && c.status === 'confirmed') {
+          <form
+            class="delivery"
+            [formGroup]="deliveryForm"
+            (ngSubmit)="recordDelivery(c)"
+            novalidate
+          >
+            <h3>Record a delivery</h3>
+            <div class="form-grid">
+              <label class="field">
+                Weighbridge ticket
+                <input
+                  formControlName="ticket_number"
+                  [attr.aria-invalid]="
+                    deliveryForm.controls.ticket_number.invalid &&
+                    deliveryForm.controls.ticket_number.touched
+                  "
+                />
+                @for (message of deliveryErrors()['ticket_number']; track message) {
+                  <span class="field-error">{{ message }}</span>
+                }
+              </label>
+              <label class="field">
+                Delivered on
+                <input type="date" formControlName="delivered_on" />
+                @for (message of deliveryErrors()['delivered_on']; track message) {
+                  <span class="field-error">{{ message }}</span>
+                }
+              </label>
+              <label class="field">
+                Net weight, t
+                <input
+                  formControlName="quantity"
+                  inputmode="decimal"
+                  [attr.aria-invalid]="
+                    deliveryForm.controls.quantity.invalid && deliveryForm.controls.quantity.touched
+                  "
+                />
+                @for (message of deliveryErrors()['quantity']; track message) {
+                  <span class="field-error">{{ message }}</span>
+                }
+              </label>
+            </div>
+            @if (deliveryError(); as message) {
+              <p class="notice error" role="alert">{{ message }}</p>
+            }
+            <div class="actions">
+              <button type="submit" [disabled]="busy()">Record delivery</button>
+            </div>
+          </form>
+        }
+      </section>
+    </div>
+
+    <section class="history">
+      <h2>Weighbridge tickets</h2>
+      @if (deliveries.value()?.results; as rows) {
+        @if (rows.length === 0) {
+          <p class="muted">Nothing delivered yet.</p>
+        } @else {
+          <div class="panel scroll-x">
+            <table class="data">
+              <thead>
+                <tr>
+                  <th scope="col">Ticket</th>
+                  <th scope="col">Delivered on</th>
+                  <th scope="col" class="num">Net weight</th>
+                  <th scope="col">Recorded by</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (delivery of rows; track delivery.id) {
+                  <tr>
+                    <td>{{ delivery.ticket_number }}</td>
+                    <td>{{ delivery.delivered_on | day }}</td>
+                    <td class="num">{{ delivery.quantity | tonnes }}</td>
+                    <td>{{ delivery.created_by }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (deliveries.value()?.next) {
+            <p class="muted">Showing the latest {{ rows.length }} tickets.</p>
+          }
+        }
+      }
+    </section>
+  } @else {
+    <p class="muted">Loading the contract</p>
+  }
+</section>

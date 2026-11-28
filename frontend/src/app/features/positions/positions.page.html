@@ -1,0 +1,168 @@
+<section class="page">
+  <header class="page-head">
+    <div>
+      <h1>Positions</h1>
+      <p class="muted">
+        Open tonnes of confirmed contracts, valued at the latest prices published by the price date.
+      </p>
+    </div>
+    <div class="toolbar">
+      <label class="field">
+        Price date
+        <input #asOfInput type="date" [value]="asOf()" (change)="setAsOf(asOfInput.value)" />
+      </label>
+      <label class="field">
+        Book
+        <select #bookSelect (change)="setBook(bookSelect.value)">
+          <option value="">
+            {{ auth.user()?.can_view_all_books ? 'All books' : 'All my books' }}
+          </option>
+          @for (book of books.value() ?? []; track book.id) {
+            <option [value]="book.id">{{ book.name }}</option>
+          }
+        </select>
+      </label>
+    </div>
+  </header>
+
+  @if (report.error(); as error) {
+    <p class="notice error" role="alert">{{ errorMessage(error) }}</p>
+  } @else if (ladder(); as ladder) {
+    @if (ladder.commodities.length === 0) {
+      <p class="notice">
+        No open positions. Confirmed contracts with tonnes still to deliver appear here.
+      </p>
+    } @else {
+      <div class="ladder-scroll panel">
+        <table class="ladder">
+          <caption>
+            Net tonnes and mark-to-market in USD, by commodity and delivery month
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Commodity</th>
+              @for (month of ladder.months; track month) {
+                <th scope="col" class="num">{{ month | month }}</th>
+              }
+              <th scope="col" class="num total">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (commodity of ladder.commodities; track commodity) {
+              <tr>
+                <th scope="row">{{ commodity }}</th>
+                @for (month of ladder.months; track month) {
+                  @let row = ladder.cell(commodity, month);
+                  <td>
+                    @if (row) {
+                      <button
+                        type="button"
+                        class="cell"
+                        [class.long]="+row.net_qty > 0"
+                        [class.short]="+row.net_qty < 0"
+                        [attr.aria-pressed]="isSelected(row)"
+                        [attr.aria-label]="cellLabel(row)"
+                        (click)="selected.set(row)"
+                      >
+                        <span class="net">{{ row.net_qty | netTonnes }}</span>
+                        @if (row.mtm === null) {
+                          <span class="mtm muted">no price</span>
+                        } @else {
+                          <span class="mtm" [class.gain]="+row.mtm > 0" [class.loss]="+row.mtm < 0">
+                            {{ row.mtm | signedUsd }}
+                          </span>
+                        }
+                      </button>
+                    }
+                  </td>
+                }
+                @let totals = ladder.byCommodity.get(commodity)!;
+                <td class="total num">
+                  <span class="net">{{ totals.netKg / 1000 | netTonnes }}</span>
+                  <span class="mtm">{{ totals.mtmCents / 100 | signedUsd }}</span>
+                </td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total</th>
+              @for (month of ladder.months; track month) {
+                @let totals = ladder.byMonth.get(month)!;
+                <td class="num">
+                  <span class="net">{{ totals.netKg / 1000 | netTonnes }}</span>
+                  <span class="mtm">{{ totals.mtmCents / 100 | signedUsd }}</span>
+                </td>
+              }
+              <td class="total num">
+                <span class="net">{{ ladder.total.netKg / 1000 | netTonnes }}</span>
+                <span class="mtm">{{ ladder.total.mtmCents / 100 | signedUsd }} USD</span>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      @if (ladder.total.unpriced > 0) {
+        <p class="muted">
+          The MTM totals leave out {{ ladder.total.unpriced }}
+          {{ ladder.total.unpriced === 1 ? 'month' : 'months' }} with no price published by the
+          price date.
+        </p>
+      }
+
+      @if (selected(); as row) {
+        <section class="bucket panel" aria-live="polite">
+          <h2>{{ row.commodity }}, {{ row.delivery_month | month }}</h2>
+          <dl>
+            <div>
+              <dt>Bought, still to deliver</dt>
+              <dd>
+                {{ row.long_qty | tonnes }}
+                @if (row.avg_buy_price) {
+                  <span class="muted">at {{ row.avg_buy_price | price }} USD/t on average</span>
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>Sold, still to deliver</dt>
+              <dd>
+                {{ row.short_qty | tonnes }}
+                @if (row.avg_sell_price) {
+                  <span class="muted">at {{ row.avg_sell_price | price }} USD/t on average</span>
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>Net</dt>
+              <dd>{{ row.net_qty | netTonnes }}</dd>
+            </div>
+            <div>
+              <dt>Market price</dt>
+              <dd>
+                {{
+                  row.market_price ? (row.market_price | price) + ' USD/t' : 'none published yet'
+                }}
+              </dd>
+            </div>
+            <div>
+              <dt>Mark-to-market</dt>
+              <dd>{{ row.mtm === null ? 'not available' : (row.mtm | signedUsd) + ' USD' }}</dd>
+            </div>
+          </dl>
+          <a
+            routerLink="/contracts"
+            [queryParams]="{
+              commodity: row.commodity,
+              month: row.delivery_month,
+              status: 'confirmed',
+            }"
+            >Show the open contracts</a
+          >
+        </section>
+      }
+    }
+  } @else {
+    <p class="muted">Loading positions</p>
+  }
+</section>

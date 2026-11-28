@@ -41,7 +41,7 @@ COUNTERPARTIES = [
     ("Baltic Feed Partners", "PL", 4_500_000),
     ("Lowlands Crushing", "NL", 10_000_000),
     ("Danube Agri Trade", "RO", 3_500_000),
-    ("Harbour Grain Export", "UA", 6_500_000),
+    ("Harbour Grain Export", "UA", 25_000_000),
 ]
 BOOKS = {"Export wheat": "trader", "Feed grains": "trader", "Oilseeds": "trader2"}
 BOOK_COMMODITIES = {

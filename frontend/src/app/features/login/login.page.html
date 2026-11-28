@@ -1,0 +1,30 @@
+<main class="login">
+  <form class="panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <img src="favicon.svg" alt="" width="40" height="40" />
+    <h1>Sign in to grain-ctrm</h1>
+    <p class="muted">Contracts, deliveries and open positions of the grain desk.</p>
+
+    <label class="field">
+      Username
+      <input
+        formControlName="username"
+        autocomplete="username"
+        [attr.aria-invalid]="form.controls.username.invalid && form.controls.username.touched"
+      />
+    </label>
+    <label class="field">
+      Password
+      <input
+        type="password"
+        formControlName="password"
+        autocomplete="current-password"
+        [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched"
+      />
+    </label>
+
+    @if (error(); as message) {
+      <p class="notice error" role="alert">{{ message }}</p>
+    }
+    <button type="submit" [disabled]="busy()">Sign in</button>
+  </form>
+</main>

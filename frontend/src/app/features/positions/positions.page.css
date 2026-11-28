@@ -1,0 +1,142 @@
+.ladder-scroll {
+  overflow-x: auto;
+}
+
+.ladder {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+caption {
+  text-align: left;
+  padding: var(--space-3) var(--space-4);
+  color: var(--ink-muted);
+  font-size: var(--step--1);
+  border-bottom: 1px solid var(--rule);
+}
+
+th,
+td {
+  padding: 0;
+  border-bottom: 1px solid var(--rule);
+  border-right: 1px solid var(--rule);
+  text-align: right;
+}
+
+thead th {
+  font-family: var(--font-head);
+  font-weight: 500;
+  color: var(--ink-muted);
+  padding: var(--space-2) var(--space-3);
+  white-space: nowrap;
+}
+
+tbody th,
+tfoot th {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  font-family: var(--font-head);
+  font-weight: 600;
+  text-align: left;
+  padding: var(--space-2) var(--space-4);
+}
+
+thead th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  text-align: left;
+}
+
+.cell {
+  display: grid;
+  justify-items: end;
+  gap: 0.1rem;
+  width: 100%;
+  min-width: 6.75rem;
+  min-height: 3.4rem;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+td.num {
+  min-width: 6.75rem;
+  padding: var(--space-2) var(--space-3);
+}
+
+td.num span {
+  display: block;
+}
+
+.cell.long {
+  background: var(--long-wash);
+}
+
+.cell.short {
+  background: var(--short-wash);
+}
+
+.cell[aria-pressed='true'] {
+  outline: 3px solid var(--wheat);
+  outline-offset: -3px;
+}
+
+.net {
+  font-weight: 600;
+}
+
+.mtm {
+  font-size: var(--step--1);
+}
+
+.total,
+tfoot td,
+tfoot th {
+  background: var(--ground);
+}
+
+/* The totals stay in view while the months scroll. */
+.total {
+  position: sticky;
+  right: 0;
+  border-left: 2px solid var(--rule-strong);
+}
+
+tfoot td,
+tfoot th {
+  border-top: 2px solid var(--rule-strong);
+}
+
+.bucket {
+  margin-top: var(--space-6);
+  padding: var(--space-4) var(--space-6);
+  max-width: 44rem;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-6);
+  margin: var(--space-4) 0;
+}
+
+dl > div {
+  display: contents;
+}
+
+dt {
+  color: var(--ink-muted);
+}
+
+dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
