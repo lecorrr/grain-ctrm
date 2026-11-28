@@ -1,0 +1,211 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  E2E_PASSWORD: e2e-password-not-a-secret
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: ctrm
+          POSTGRES_USER: ctrm
+          POSTGRES_PASSWORD: ctrm
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ctrm -d ctrm"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgres://ctrm:ctrm@localhost:5432/ctrm
+      REDIS_URL: redis://localhost:6379/0
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+      - name: Lint, types, import contracts, migrations, OpenAPI schema, tests
+        run: make check
+      - name: Known vulnerabilities in dependencies
+        run: make audit
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Format, lint, types, unit tests, production build
+        run: npm run check
+      - name: Known vulnerabilities in dependencies
+        run: npm audit --audit-level=high
+
+  e2e:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: ctrm
+          POSTGRES_USER: ctrm
+          POSTGRES_PASSWORD: ctrm
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ctrm -d ctrm"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgres://ctrm:ctrm@localhost:5432/ctrm
+      REDIS_URL: redis://localhost:6379/0
+      DJANGO_SECRET_KEY: ci-only-not-a-secret
+      DJANGO_SECURE_COOKIES: "false"
+      # Every test signs in; the production limit would throttle the suite.
+      LOGIN_THROTTLE_RATE: 1000/min
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Start the API with demo data
+        working-directory: backend
+        run: |
+          uv sync --locked --no-dev
+          uv run --locked python manage.py migrate --noinput
+          uv run --locked python manage.py seed_demo --password "$E2E_PASSWORD"
+          nohup uv run --locked python manage.py runserver 127.0.0.1:8000 --noreload > ../api.log 2>&1 &
+      - name: Start the Angular dev server
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          nohup npx ng serve --port 4200 > ../ng-serve.log 2>&1 &
+          for attempt in $(seq 90); do
+            curl -fsS http://localhost:4200/ > /dev/null && exit 0
+            sleep 2
+          done
+          echo "The Angular dev server did not start" >&2 && exit 1
+      - name: Playwright
+        working-directory: frontend
+        run: npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+            api.log
+            ng-serve.log
+
+  stack:
+    # The production images behind nginx, with the same end-to-end tests.
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build and start the Compose stack
+        run: |
+          python3 scripts/make_env.py
+          echo "LOGIN_THROTTLE_RATE=1000/min" >> .env
+          docker compose up -d --build
+          for attempt in $(seq 60); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q frontend)" 2>/dev/null || true)
+            [ "$status" = healthy ] && exit 0
+            sleep 5
+          done
+          docker compose ps && exit 1
+      - name: Demo data
+        run: docker compose exec -T web python manage.py seed_demo --password "$E2E_PASSWORD"
+      - name: Playwright against nginx
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8040
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - if: failure()
+        run: docker compose logs --no-color > compose.log
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stack-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+            compose.log
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
