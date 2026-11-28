@@ -169,7 +169,7 @@
               <tbody>
                 @for (delivery of rows; track delivery.id) {
                   <tr>
-                    <td>{{ delivery.ticket_number }}</td>
+                    <td class="identifier">{{ delivery.ticket_number }}</td>
                     <td>{{ delivery.delivered_on | day }}</td>
                     <td class="num">{{ delivery.quantity | tonnes }}</td>
                     <td>{{ delivery.created_by }}</td>

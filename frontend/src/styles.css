@@ -86,6 +86,11 @@ a {
   white-space: nowrap;
 }
 
+/* Contract and ticket numbers read as one token, so they never break at their hyphen. */
+.identifier {
+  white-space: nowrap;
+}
+
 .muted {
   color: var(--ink-muted);
 }

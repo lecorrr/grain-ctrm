@@ -83,7 +83,9 @@
             @for (contract of contracts(); track contract.id) {
               <tr>
                 <td>
-                  <a [routerLink]="['/contracts', contract.id]">{{ contract.reference }}</a>
+                  <a class="identifier" [routerLink]="['/contracts', contract.id]">{{
+                    contract.reference
+                  }}</a>
                   <span class="sub">{{ contract.side === 'buy' ? 'Purchase' : 'Sale' }}</span>
                 </td>
                 <td>{{ contract.counterparty.name }}</td>

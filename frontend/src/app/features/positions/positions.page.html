@@ -33,74 +33,81 @@
         No open positions. Confirmed contracts with tonnes still to deliver appear here.
       </p>
     } @else {
-      <div class="ladder-scroll panel">
-        <table class="ladder">
-          <caption>
-            Net tonnes and mark-to-market in USD, by commodity and delivery month
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Commodity</th>
-              @for (month of ladder.months; track month) {
-                <th scope="col" class="num">{{ month | month }}</th>
-              }
-              <th scope="col" class="num total">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (commodity of ladder.commodities; track commodity) {
+      <div class="panel">
+        <!-- Outside the scrolling area, so it wraps on a narrow screen instead of being cut off. -->
+        <p id="ladder-caption" class="ladder-caption">
+          Net tonnes and mark-to-market in USD, by commodity and delivery month
+        </p>
+        <div class="ladder-scroll">
+          <table class="ladder" aria-labelledby="ladder-caption">
+            <thead>
               <tr>
-                <th scope="row">{{ commodity }}</th>
+                <th scope="col">Commodity</th>
                 @for (month of ladder.months; track month) {
-                  @let row = ladder.cell(commodity, month);
-                  <td>
-                    @if (row) {
-                      <button
-                        type="button"
-                        class="cell"
-                        [class.long]="+row.net_qty > 0"
-                        [class.short]="+row.net_qty < 0"
-                        [attr.aria-pressed]="isSelected(row)"
-                        [attr.aria-label]="cellLabel(row)"
-                        (click)="selected.set(row)"
-                      >
-                        <span class="net">{{ row.net_qty | netTonnes }}</span>
-                        @if (row.mtm === null) {
-                          <span class="mtm muted">no price</span>
-                        } @else {
-                          <span class="mtm" [class.gain]="+row.mtm > 0" [class.loss]="+row.mtm < 0">
-                            {{ row.mtm | signedUsd }}
-                          </span>
-                        }
-                      </button>
-                    }
+                  <th scope="col" class="num">{{ month | month }}</th>
+                }
+                <th scope="col" class="num total">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (commodity of ladder.commodities; track commodity) {
+                <tr>
+                  <th scope="row">{{ commodity }}</th>
+                  @for (month of ladder.months; track month) {
+                    @let row = ladder.cell(commodity, month);
+                    <td>
+                      @if (row) {
+                        <button
+                          type="button"
+                          class="cell"
+                          [class.long]="+row.net_qty > 0"
+                          [class.short]="+row.net_qty < 0"
+                          [attr.aria-pressed]="isSelected(row)"
+                          [attr.aria-label]="cellLabel(row)"
+                          (click)="selected.set(row)"
+                        >
+                          <span class="net">{{ row.net_qty | netTonnes }}</span>
+                          @if (row.mtm === null) {
+                            <span class="mtm muted">no price</span>
+                          } @else {
+                            <span
+                              class="mtm"
+                              [class.gain]="+row.mtm > 0"
+                              [class.loss]="+row.mtm < 0"
+                            >
+                              {{ row.mtm | signedUsd }}
+                            </span>
+                          }
+                        </button>
+                      }
+                    </td>
+                  }
+                  @let totals = ladder.byCommodity.get(commodity)!;
+                  <td class="total num">
+                    <span class="net">{{ totals.netKg / 1000 | netTonnes }}</span>
+                    <span class="mtm">{{ totals.mtmCents / 100 | signedUsd }}</span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">Total</th>
+                @for (month of ladder.months; track month) {
+                  @let totals = ladder.byMonth.get(month)!;
+                  <td class="num">
+                    <span class="net">{{ totals.netKg / 1000 | netTonnes }}</span>
+                    <span class="mtm">{{ totals.mtmCents / 100 | signedUsd }}</span>
                   </td>
                 }
-                @let totals = ladder.byCommodity.get(commodity)!;
                 <td class="total num">
-                  <span class="net">{{ totals.netKg / 1000 | netTonnes }}</span>
-                  <span class="mtm">{{ totals.mtmCents / 100 | signedUsd }}</span>
+                  <span class="net">{{ ladder.total.netKg / 1000 | netTonnes }}</span>
+                  <span class="mtm">{{ ladder.total.mtmCents / 100 | signedUsd }} USD</span>
                 </td>
               </tr>
-            }
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">Total</th>
-              @for (month of ladder.months; track month) {
-                @let totals = ladder.byMonth.get(month)!;
-                <td class="num">
-                  <span class="net">{{ totals.netKg / 1000 | netTonnes }}</span>
-                  <span class="mtm">{{ totals.mtmCents / 100 | signedUsd }}</span>
-                </td>
-              }
-              <td class="total num">
-                <span class="net">{{ ladder.total.netKg / 1000 | netTonnes }}</span>
-                <span class="mtm">{{ ladder.total.mtmCents / 100 | signedUsd }} USD</span>
-              </td>
-            </tr>
-          </tfoot>
-        </table>
+            </tfoot>
+          </table>
+        </div>
       </div>
 
       @if (ladder.total.unpriced > 0) {
