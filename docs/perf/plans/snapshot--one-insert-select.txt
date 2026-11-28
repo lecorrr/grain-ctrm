@@ -1,0 +1,58 @@
+
+    INSERT INTO position_snapshots (
+        as_of, book_id, commodity_id, delivery_month,
+        long_qty, short_qty, long_cost, short_cost, market_price, mtm, created_at
+    )
+    SELECT '2026-11-27'::date, b.book_id, b.commodity_id, b.delivery_month,
+           b.long_qty, b.short_qty, ROUND(b.long_cost, 2), ROUND(b.short_cost, 2),
+           b.market_price, b.mtm, now()
+    FROM (
+    SELECT t.book_id, t.commodity_id, t.delivery_month, t.long_qty, t.short_qty, t.long_cost, t.short_cost,
+           p.price AS market_price,
+           ROUND(t.long_cost / NULLIF(t.long_qty, 0), 2) AS avg_buy_price,
+           ROUND(t.short_cost / NULLIF(t.short_qty, 0), 2) AS avg_sell_price,
+           ROUND(p.price * (t.long_qty - t.short_qty) - (t.long_cost - t.short_cost), 2) AS mtm
+    FROM (SELECT "contracts"."book_id" AS "book_id", "contracts"."commodity_id" AS "commodity_id", "contracts"."delivery_month" AS "delivery_month", COALESCE(SUM(GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0)) FILTER (WHERE "contracts"."side" = 'buy'), 0) AS "long_qty", COALESCE(SUM(GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0)) FILTER (WHERE "contracts"."side" = 'sell'), 0) AS "short_qty", COALESCE(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")) FILTER (WHERE "contracts"."side" = 'buy'), 0) AS "long_cost", COALESCE(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")) FILTER (WHERE "contracts"."side" = 'sell'), 0) AS "short_cost" FROM "contracts" WHERE "contracts"."status" = 'confirmed' GROUP BY 1, 2, 3) AS t
+    LEFT JOIN LATERAL (
+        SELECT m.price
+        FROM market_prices AS m
+        WHERE m.commodity_id = t.commodity_id
+          AND m.delivery_month = t.delivery_month
+          AND m.as_of <= '2026-11-27'::date
+        ORDER BY m.as_of DESC
+        LIMIT 1
+    ) AS p ON true
+    WHERE t.long_qty > 0 OR t.short_qty > 0
+    ORDER BY t.book_id, t.commodity_id, t.delivery_month
+) AS b
+
+
+Insert on position_snapshots  (cost=8807.75..8850.91 rows=0 width=0) (actual time=63.560..63.563 rows=0.00 loops=1)
+  Buffers: shared hit=12290 dirtied=7 written=6
+  I/O Timings: shared write=0.051
+  ->  Subquery Scan on b  (cost=8807.75..8850.91 rows=1233 width=142) (actual time=58.678..59.012 rows=370.00 loops=1)
+        Buffers: shared hit=2377
+        ->  Sort  (cost=8807.75..8810.84 rows=1233 width=250) (actual time=58.666..58.693 rows=370.00 loops=1)
+              Sort Key: contracts.book_id, contracts.commodity_id, contracts.delivery_month
+              Sort Method: quicksort  Memory: 61kB
+              Buffers: shared hit=2007
+              ->  Nested Loop Left Join  (cost=8055.02..8744.45 rows=1233 width=250) (actual time=55.462..58.483 rows=370.00 loops=1)
+                    Buffers: shared hit=2007
+                    ->  HashAggregate  (cost=8054.61..8110.11 rows=1233 width=148) (actual time=55.422..55.793 rows=370.00 loops=1)
+                          Group Key: contracts.book_id, contracts.commodity_id, contracts.delivery_month
+                          Filter: ((COALESCE(sum(GREATEST((contracts.quantity - contracts.delivered_quantity), '0'::numeric)) FILTER (WHERE ((contracts.side)::text = 'buy'::text)), '0'::numeric) > '0'::numeric) OR (COALESCE(sum(GREATEST((contracts.quantity - contracts.delivered_quantity), '0'::numeric)) FILTER (WHERE ((contracts.side)::text = 'sell'::text)), '0'::numeric) > '0'::numeric))
+                          Batches: 1  Memory Usage: 657kB
+                          Buffers: shared hit=896
+                          ->  Index Only Scan using contracts_open_by_bucket on contracts  (cost=0.42..2563.63 rows=104590 width=40) (actual time=0.007..10.023 rows=104197.00 loops=1)
+                                Heap Fetches: 0
+                                Index Searches: 1
+                                Buffers: shared hit=896
+                    ->  Limit  (cost=0.41..0.48 rows=1 width=10) (actual time=0.006..0.007 rows=0.97 loops=370)
+                          Buffers: shared hit=1111
+                          ->  Index Only Scan Backward using market_prices_one_per_day on market_prices m  (cost=0.41..13.54 rows=196 width=10) (actual time=0.006..0.006 rows=0.97 loops=370)
+                                Index Cond: ((commodity_id = contracts.commodity_id) AND (delivery_month = contracts.delivery_month) AND (as_of <= '2026-11-27'::date))
+                                Heap Fetches: 0
+                                Index Searches: 370
+                                Buffers: shared hit=1111
+Planning Time: 0.340 ms
+Execution Time: 63.636 ms

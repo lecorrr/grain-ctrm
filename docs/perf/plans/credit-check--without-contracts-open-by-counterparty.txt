@@ -1,0 +1,16 @@
+SELECT SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")) AS "total" FROM "contracts" WHERE ("contracts"."counterparty_id" = 393 AND "contracts"."status" = 'confirmed')
+
+Aggregate  (cost=766.89..766.90 rows=1 width=32) (actual time=0.557..0.558 rows=1.00 loops=1)
+  Buffers: shared hit=761
+  ->  Bitmap Heap Scan on contracts  (cost=8.17..764.28 rows=261 width=16) (actual time=0.117..0.470 rows=310.00 loops=1)
+        Recheck Cond: (counterparty_id = 393)
+        Filter: ((status)::text = 'confirmed'::text)
+        Rows Removed by Filter: 508
+        Heap Blocks: exact=759
+        Buffers: shared hit=761
+        ->  Bitmap Index Scan on contracts_counterparty_id_3abd0aa1  (cost=0.00..8.10 rows=747 width=0) (actual time=0.053..0.053 rows=818.00 loops=1)
+              Index Cond: (counterparty_id = 393)
+              Index Searches: 1
+              Buffers: shared hit=2
+Planning Time: 0.057 ms
+Execution Time: 0.572 ms

@@ -1,0 +1,35 @@
+SELECT "counterparties"."id", "counterparties"."name", "counterparties"."country", "counterparties"."credit_limit", "counterparties"."is_active", "counterparties"."created_at", ROUND(COALESCE((SELECT SUM((GREATEST(("U0"."quantity" - "U0"."delivered_quantity"), 0) * "U0"."price")) AS "total" FROM "contracts" "U0" WHERE ("U0"."counterparty_id" = ("counterparties"."id") AND "U0"."status" = 'confirmed') GROUP BY "U0"."counterparty_id"), 0), 2) AS "open_notional", ROUND(((ROUND(COALESCE((SELECT SUM((GREATEST(("U0"."quantity" - "U0"."delivered_quantity"), 0) * "U0"."price")) AS "total" FROM "contracts" "U0" WHERE ("U0"."counterparty_id" = ("counterparties"."id") AND "U0"."status" = 'confirmed') GROUP BY "U0"."counterparty_id"), 0), 2) * 100) / NULLIF("counterparties"."credit_limit", 0)), 1) AS "utilisation_pct" FROM "counterparties" WHERE ROUND(COALESCE((SELECT SUM((GREATEST(("U0"."quantity" - "U0"."delivered_quantity"), 0) * "U0"."price")) AS "total" FROM "contracts" "U0" WHERE ("U0"."counterparty_id" = ("counterparties"."id") AND "U0"."status" = 'confirmed') GROUP BY "U0"."counterparty_id"), 0), 2) > 0 ORDER BY 8 DESC NULLS FIRST, "counterparties"."name" ASC
+
+Sort  (cost=8013.68..8014.01 rows=133 width=107) (actual time=105.779..105.802 rows=400.00 loops=1)
+  Sort Key: (round(((round(COALESCE((SubPlan 2), '0'::numeric), 2) * '100'::numeric) / NULLIF(counterparties.credit_limit, '0'::numeric)), 1)) DESC, counterparties.name
+  Sort Method: quicksort  Memory: 58kB
+  Buffers: shared hit=4804
+  ->  Seq Scan on counterparties  (cost=0.00..8008.99 rows=133 width=107) (actual time=0.416..105.508 rows=400.00 loops=1)
+        Filter: (round(COALESCE((SubPlan 3), '0'::numeric), 2) > '0'::numeric)
+        Buffers: shared hit=4804
+        SubPlan 1
+          ->  GroupAggregate  (cost=0.42..12.01 rows=1 width=40) (actual time=0.086..0.087 rows=1.00 loops=400)
+                Buffers: shared hit=1600
+                ->  Index Only Scan using contracts_open_by_counterparty on contracts "U0"  (cost=0.42..9.38 rows=261 width=24) (actual time=0.005..0.025 rows=260.49 loops=400)
+                      Index Cond: (counterparty_id = counterparties.id)
+                      Heap Fetches: 0
+                      Index Searches: 400
+                      Buffers: shared hit=1600
+        SubPlan 2
+          ->  GroupAggregate  (cost=0.42..12.01 rows=1 width=40) (actual time=0.086..0.086 rows=1.00 loops=400)
+                Buffers: shared hit=1600
+                ->  Index Only Scan using contracts_open_by_counterparty on contracts "U0_1"  (cost=0.42..9.38 rows=261 width=24) (actual time=0.004..0.025 rows=260.49 loops=400)
+                      Index Cond: (counterparty_id = counterparties.id)
+                      Heap Fetches: 0
+                      Index Searches: 400
+                      Buffers: shared hit=1600
+        SubPlan 3
+          ->  GroupAggregate  (cost=0.42..12.01 rows=1 width=40) (actual time=0.088..0.088 rows=1.00 loops=400)
+                Buffers: shared hit=1600
+                ->  Index Only Scan using contracts_open_by_counterparty on contracts "U0_2"  (cost=0.42..9.38 rows=261 width=24) (actual time=0.007..0.028 rows=260.49 loops=400)
+                      Index Cond: (counterparty_id = counterparties.id)
+                      Heap Fetches: 0
+                      Index Searches: 400
+                      Buffers: shared hit=1600
+Planning Time: 0.375 ms
+Execution Time: 105.879 ms

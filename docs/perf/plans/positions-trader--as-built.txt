@@ -1,0 +1,65 @@
+
+    SELECT t.commodity_id, t.delivery_month, t.long_qty, t.short_qty, t.long_cost, t.short_cost,
+           p.price AS market_price,
+           ROUND(t.long_cost / NULLIF(t.long_qty, 0), 2) AS avg_buy_price,
+           ROUND(t.short_cost / NULLIF(t.short_qty, 0), 2) AS avg_sell_price,
+           ROUND(p.price * (t.long_qty - t.short_qty) - (t.long_cost - t.short_cost), 2) AS mtm
+    FROM (SELECT "contracts"."commodity_id" AS "commodity_id", "contracts"."delivery_month" AS "delivery_month", COALESCE(SUM(GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0)) FILTER (WHERE "contracts"."side" = 'buy'), 0) AS "long_qty", COALESCE(SUM(GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0)) FILTER (WHERE "contracts"."side" = 'sell'), 0) AS "short_qty", COALESCE(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")) FILTER (WHERE "contracts"."side" = 'buy'), 0) AS "long_cost", COALESCE(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")) FILTER (WHERE "contracts"."side" = 'sell'), 0) AS "short_cost" FROM "contracts" WHERE ("contracts"."status" = 'confirmed' AND "contracts"."book_id" IN (SELECT "U0"."id" FROM "books" "U0" INNER JOIN "books_traders" "U1" ON ("U0"."id" = "U1"."book_id") WHERE "U1"."user_id" = 1)) GROUP BY 1, 2) AS t
+    LEFT JOIN LATERAL (
+        SELECT m.price
+        FROM market_prices AS m
+        WHERE m.commodity_id = t.commodity_id
+          AND m.delivery_month = t.delivery_month
+          AND m.as_of <= '2026-11-27'::date
+        ORDER BY m.as_of DESC
+        LIMIT 1
+    ) AS p ON true
+    WHERE t.long_qty > 0 OR t.short_qty > 0
+    ORDER BY t.commodity_id, t.delivery_month
+
+
+Sort  (cost=3090.74..3091.05 rows=123 width=242) (actual time=23.090..23.096 rows=37.00 loops=1)
+  Sort Key: contracts.commodity_id, contracts.delivery_month
+  Sort Method: quicksort  Memory: 28kB
+  Buffers: shared hit=1012
+  ->  Nested Loop Left Join  (cost=3016.21..3086.47 rows=123 width=242) (actual time=22.731..23.073 rows=37.00 loops=1)
+        Buffers: shared hit=1012
+        ->  HashAggregate  (cost=3015.80..3021.35 rows=123 width=140) (actual time=22.685..22.726 rows=37.00 loops=1)
+              Group Key: contracts.commodity_id, contracts.delivery_month
+              Filter: ((COALESCE(sum(GREATEST((contracts.quantity - contracts.delivered_quantity), '0'::numeric)) FILTER (WHERE ((contracts.side)::text = 'buy'::text)), '0'::numeric) > '0'::numeric) OR (COALESCE(sum(GREATEST((contracts.quantity - contracts.delivered_quantity), '0'::numeric)) FILTER (WHERE ((contracts.side)::text = 'sell'::text)), '0'::numeric) > '0'::numeric))
+              Batches: 1  Memory Usage: 96kB
+              Buffers: shared hit=900
+              ->  Hash Semi Join  (cost=18.19..2885.05 rows=2615 width=32) (actual time=0.027..17.193 rows=12217.00 loops=1)
+                    Hash Cond: (contracts.book_id = "U0".id)
+                    Buffers: shared hit=900
+                    ->  Index Only Scan using contracts_open_by_bucket on contracts  (cost=0.42..2563.63 rows=104590 width=40) (actual time=0.008..9.977 rows=104197.00 loops=1)
+                          Heap Fetches: 0
+                          Index Searches: 1
+                          Buffers: shared hit=896
+                    ->  Hash  (cost=17.68..17.68 rows=8 width=16) (actual time=0.015..0.017 rows=1.00 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                          Buffers: shared hit=4
+                          ->  Nested Loop  (cost=1.46..17.68 rows=8 width=16) (actual time=0.012..0.014 rows=1.00 loops=1)
+                                Buffers: shared hit=4
+                                ->  Bitmap Heap Scan on books_traders "U1"  (cost=1.31..7.55 rows=8 width=8) (actual time=0.007..0.009 rows=1.00 loops=1)
+                                      Recheck Cond: (user_id = 1)
+                                      Heap Blocks: exact=1
+                                      Buffers: shared hit=2
+                                      ->  Bitmap Index Scan on books_traders_user_id_4658885e  (cost=0.00..1.31 rows=8 width=0) (actual time=0.003..0.003 rows=1.00 loops=1)
+                                            Index Cond: (user_id = 1)
+                                            Index Searches: 1
+                                            Buffers: shared hit=1
+                                ->  Index Only Scan using books_pkey on books "U0"  (cost=0.15..1.27 rows=1 width=8) (actual time=0.003..0.003 rows=1.00 loops=1)
+                                      Index Cond: (id = "U1".book_id)
+                                      Heap Fetches: 1
+                                      Index Searches: 1
+                                      Buffers: shared hit=2
+        ->  Limit  (cost=0.41..0.48 rows=1 width=10) (actual time=0.008..0.008 rows=0.97 loops=37)
+              Buffers: shared hit=112
+              ->  Index Only Scan Backward using market_prices_one_per_day on market_prices m  (cost=0.41..13.54 rows=196 width=10) (actual time=0.008..0.008 rows=0.97 loops=37)
+                    Index Cond: ((commodity_id = contracts.commodity_id) AND (delivery_month = contracts.delivery_month) AND (as_of <= '2026-11-27'::date))
+                    Heap Fetches: 0
+                    Index Searches: 37
+                    Buffers: shared hit=112
+Planning Time: 0.458 ms
+Execution Time: 23.172 ms

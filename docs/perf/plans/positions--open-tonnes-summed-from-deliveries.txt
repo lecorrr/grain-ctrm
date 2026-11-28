@@ -1,0 +1,49 @@
+
+    SELECT c.commodity_id, c.delivery_month,
+           SUM(GREATEST(c.quantity - COALESCE(d.delivered, 0), 0))
+               FILTER (WHERE c.side = 'buy') AS long_qty,
+           SUM(GREATEST(c.quantity - COALESCE(d.delivered, 0), 0))
+               FILTER (WHERE c.side = 'sell') AS short_qty
+    FROM contracts c
+    LEFT JOIN (
+        SELECT contract_id, SUM(quantity) AS delivered FROM deliveries GROUP BY contract_id
+    ) d ON d.contract_id = c.id
+    WHERE c.status = 'confirmed'
+    GROUP BY c.commodity_id, c.delivery_month
+
+
+Finalize GroupAggregate  (cost=53483.41..53556.82 rows=222 width=76) (actual time=482.389..486.118 rows=222.00 loops=1)
+  Group Key: c.commodity_id, c.delivery_month
+  Buffers: shared hit=53379
+  ->  Gather Merge  (cost=53483.41..53545.49 rows=533 width=76) (actual time=482.367..485.738 rows=666.00 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=53379
+        ->  Sort  (cost=52483.39..52483.94 rows=222 width=76) (actual time=466.627..466.641 rows=222.00 loops=3)
+              Sort Key: c.commodity_id, c.delivery_month
+              Sort Method: quicksort  Memory: 60kB
+              Buffers: shared hit=53379
+              Worker 0:  Sort Method: quicksort  Memory: 59kB
+              Worker 1:  Sort Method: quicksort  Memory: 60kB
+              ->  Partial HashAggregate  (cost=52471.41..52474.74 rows=222 width=76) (actual time=466.449..466.535 rows=222.00 loops=3)
+                    Group Key: c.commodity_id, c.delivery_month
+                    Batches: 1  Memory Usage: 296kB
+                    Buffers: shared hit=53353
+                    Worker 0:  Batches: 1  Memory Usage: 296kB
+                    Worker 1:  Batches: 1  Memory Usage: 296kB
+                    ->  Merge Left Join  (cost=0.85..51381.93 rows=43579 width=53) (actual time=5.102..448.280 rows=34732.33 loops=3)
+                          Merge Cond: (c.id = deliveries.contract_id)
+                          Buffers: shared hit=53353
+                          ->  Parallel Index Scan using contracts_pkey on contracts c  (cost=0.42..9418.52 rows=43579 width=29) (actual time=0.024..20.231 rows=34732.33 loops=3)
+                                Filter: ((status)::text = 'confirmed'::text)
+                                Rows Removed by Filter: 65268
+                                Index Searches: 1
+                                Buffers: shared hit=6381
+                          ->  GroupAggregate  (cost=0.42..39547.51 rows=165342 width=40) (actual time=0.028..408.575 rows=187165.33 loops=3)
+                                Group Key: deliveries.contract_id
+                                Buffers: shared hit=46972
+                                ->  Index Scan using deliveries_one_per_ticket on deliveries  (cost=0.42..32305.03 rows=1035140 width=14) (actual time=0.021..169.690 rows=1029524.33 loops=3)
+                                      Index Searches: 3
+                                      Buffers: shared hit=46972
+Planning Time: 0.232 ms
+Execution Time: 486.179 ms

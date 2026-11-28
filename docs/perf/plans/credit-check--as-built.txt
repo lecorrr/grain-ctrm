@@ -1,0 +1,11 @@
+SELECT SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")) AS "total" FROM "contracts" WHERE ("contracts"."counterparty_id" = 393 AND "contracts"."status" = 'confirmed')
+
+Aggregate  (cost=12.00..12.01 rows=1 width=32) (actual time=0.100..0.101 rows=1.00 loops=1)
+  Buffers: shared hit=5
+  ->  Index Only Scan using contracts_open_by_counterparty on contracts  (cost=0.42..9.38 rows=261 width=16) (actual time=0.010..0.032 rows=310.00 loops=1)
+        Index Cond: (counterparty_id = 393)
+        Heap Fetches: 0
+        Index Searches: 1
+        Buffers: shared hit=5
+Planning Time: 0.056 ms
+Execution Time: 0.112 ms

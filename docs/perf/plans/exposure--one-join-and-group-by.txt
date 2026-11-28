@@ -1,0 +1,42 @@
+SELECT "counterparties"."id", "counterparties"."name", "counterparties"."country", "counterparties"."credit_limit", "counterparties"."is_active", "counterparties"."created_at", ROUND(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")), 2) AS "open_notional", ROUND(((ROUND(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")), 2) * 100) / NULLIF("counterparties"."credit_limit", 0)), 1) AS "utilisation_pct" FROM "counterparties" INNER JOIN "contracts" ON ("counterparties"."id" = "contracts"."counterparty_id") WHERE "contracts"."status" = 'confirmed' GROUP BY "counterparties"."id", NULLIF("counterparties"."credit_limit", 0) HAVING ROUND(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")), 2) > 0 ORDER BY 8 DESC NULLS FIRST, "counterparties"."name" ASC
+
+Sort  (cost=3896.84..3897.17 rows=133 width=127) (actual time=54.106..55.344 rows=400.00 loops=1)
+  Sort Key: (round(((round(sum((GREATEST((contracts.quantity - contracts.delivered_quantity), '0'::numeric) * contracts.price)), 2) * '100'::numeric) / (NULLIF(counterparties.credit_limit, '0'::numeric))), 1)) DESC, counterparties.name
+  Sort Method: quicksort  Memory: 59kB
+  Buffers: shared hit=886
+  ->  Finalize GroupAggregate  (cost=3761.41..3892.15 rows=133 width=127) (actual time=53.354..55.149 rows=400.00 loops=1)
+        Group Key: counterparties.id, (NULLIF(counterparties.credit_limit, '0'::numeric))
+        Filter: (round(sum((GREATEST((contracts.quantity - contracts.delivered_quantity), '0'::numeric) * contracts.price)), 2) > '0'::numeric)
+        Buffers: shared hit=886
+        ->  Gather Merge  (cost=3761.41..3873.22 rows=960 width=95) (actual time=53.337..54.667 rows=682.00 loops=1)
+              Workers Planned: 2
+              Workers Launched: 2
+              Buffers: shared hit=886
+              ->  Sort  (cost=2761.39..2762.39 rows=400 width=95) (actual time=46.759..46.783 rows=227.33 loops=3)
+                    Sort Key: counterparties.id, (NULLIF(counterparties.credit_limit, '0'::numeric))
+                    Sort Method: quicksort  Memory: 77kB
+                    Buffers: shared hit=886
+                    Worker 0:  Sort Method: quicksort  Memory: 44kB
+                    Worker 1:  Sort Method: quicksort  Memory: 43kB
+                    ->  Partial HashAggregate  (cost=2738.10..2744.10 rows=400 width=95) (actual time=46.550..46.651 rows=227.33 loops=3)
+                          Group Key: counterparties.id, NULLIF(counterparties.credit_limit, '0'::numeric)
+                          Batches: 1  Memory Usage: 320kB
+                          Buffers: shared hit=856
+                          Worker 0:  Batches: 1  Memory Usage: 112kB
+                          Worker 1:  Batches: 1  Memory Usage: 112kB
+                          ->  Hash Join  (cost=13.42..2084.41 rows=43579 width=79) (actual time=0.168..22.987 rows=34732.33 loops=3)
+                                Hash Cond: (contracts.counterparty_id = counterparties.id)
+                                Buffers: shared hit=856
+                                ->  Parallel Index Only Scan using contracts_open_by_counterparty on contracts  (cost=0.42..1846.86 rows=43579 width=24) (actual time=0.026..6.308 rows=34732.33 loops=3)
+                                      Heap Fetches: 0
+                                      Index Searches: 1
+                                      Buffers: shared hit=804
+                                ->  Hash  (cost=8.00..8.00 rows=400 width=43) (actual time=0.127..0.128 rows=400.00 loops=3)
+                                      Buckets: 1024  Batches: 1  Memory Usage: 40kB
+                                      Buffers: shared hit=52
+                                      ->  Seq Scan on counterparties  (cost=0.00..8.00 rows=400 width=43) (actual time=0.050..0.081 rows=400.00 loops=3)
+                                            Buffers: shared hit=52
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.287 ms
+Execution Time: 55.449 ms

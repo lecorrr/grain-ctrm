@@ -1,0 +1,20 @@
+DECLARE "_django_curs_140566053814400_sync_52" NO SCROLL CURSOR FOR SELECT "contracts"."id" AS "pk", "contracts"."delivered_quantity" AS "delivered_quantity", COALESCE(SUM("deliveries"."quantity"), 0) AS "deliveries_total" FROM "contracts" LEFT OUTER JOIN "deliveries" ON ("contracts"."id" = "deliveries"."contract_id") GROUP BY 1, 2 HAVING NOT ("contracts"."delivered_quantity" = (COALESCE(SUM("deliveries"."quantity"), 0)))
+
+GroupAggregate  (cost=1.99..66524.83 rows=298500 width=45) (actual time=523.936..523.937 rows=0.00 loops=1)
+  Group Key: contracts.id
+  Filter: (contracts.delivered_quantity <> COALESCE(sum(deliveries.quantity), '0'::numeric))
+  Rows Removed by Filter: 300000
+  Buffers: shared hit=22017
+  ->  Merge Left Join  (cost=1.99..56849.13 rows=1035140 width=19) (actual time=0.015..334.997 rows=1146960.00 loops=1)
+        Merge Cond: (contracts.id = deliveries.contract_id)
+        Buffers: shared hit=22017
+        ->  Index Scan using contracts_pkey on contracts  (cost=0.42..10856.02 rows=300000 width=13) (actual time=0.007..37.026 rows=300000.00 loops=1)
+              Index Searches: 1
+              Buffers: shared hit=6275
+        ->  Index Scan using deliveries_one_per_ticket on deliveries  (cost=0.42..32305.03 rows=1035140 width=14) (actual time=0.005..119.678 rows=1035140.00 loops=1)
+              Index Searches: 1
+              Buffers: shared hit=15742
+Planning:
+  Buffers: shared hit=16
+Planning Time: 0.209 ms
+Execution Time: 523.964 ms

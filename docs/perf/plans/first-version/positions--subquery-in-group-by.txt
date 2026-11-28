@@ -1,0 +1,25 @@
+SELECT "contracts"."commodity_id" AS "commodity_id", "contracts"."delivery_month" AS "delivery_month", COALESCE(SUM(GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0)) FILTER (WHERE "contracts"."side" = 'buy'), 0) AS "long_qty", COALESCE(SUM(GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0)) FILTER (WHERE "contracts"."side" = 'sell'), 0) AS "short_qty", COALESCE(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")) FILTER (WHERE "contracts"."side" = 'buy'), 0) AS "long_cost", COALESCE(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")) FILTER (WHERE "contracts"."side" = 'sell'), 0) AS "short_cost", (SELECT "U0"."price" AS "price" FROM "market_prices" "U0" WHERE ("U0"."as_of" <= '2026-11-27'::date AND "U0"."commodity_id" = ("contracts"."commodity_id") AND "U0"."delivery_month" = ("contracts"."delivery_month")) ORDER BY "U0"."as_of" DESC LIMIT 1) AS "market_price", ROUND((COALESCE(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")) FILTER (WHERE "contracts"."side" = 'buy'), 0) / NULLIF(COALESCE(SUM(GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0)) FILTER (WHERE "contracts"."side" = 'buy'), 0), 0)), 2) AS "avg_buy_price", ROUND((COALESCE(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")) FILTER (WHERE "contracts"."side" = 'sell'), 0) / NULLIF(COALESCE(SUM(GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0)) FILTER (WHERE "contracts"."side" = 'sell'), 0), 0)), 2) AS "avg_sell_price", ROUND((((SELECT "U0"."price" AS "price" FROM "market_prices" "U0" WHERE ("U0"."as_of" <= '2026-11-27'::date AND "U0"."commodity_id" = ("contracts"."commodity_id") AND "U0"."delivery_month" = ("contracts"."delivery_month")) ORDER BY "U0"."as_of" DESC LIMIT 1) * (COALESCE(SUM(GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0)) FILTER (WHERE "contracts"."side" = 'buy'), 0) - COALESCE(SUM(GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0)) FILTER (WHERE "contracts"."side" = 'sell'), 0))) - (COALESCE(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")) FILTER (WHERE "contracts"."side" = 'buy'), 0) - COALESCE(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")) FILTER (WHERE "contracts"."side" = 'sell'), 0))), 2) AS "mtm" FROM "contracts" WHERE "contracts"."status" = 'confirmed' GROUP BY 1, 2, 7 HAVING (COALESCE(SUM(GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0)) FILTER (WHERE ("contracts"."side" = 'buy')), 0) > 0 OR COALESCE(SUM(GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0)) FILTER (WHERE ("contracts"."side" = 'sell')), 0) > 0) ORDER BY 1 ASC, 2 ASC
+
+Sort  (cost=58595.80..58596.11 rows=123 width=256) (actual time=609.810..609.821 rows=222.00 loops=1)
+  Sort Key: contracts.commodity_id, contracts.delivery_month
+  Sort Method: quicksort  Memory: 46kB
+  Buffers: shared hit=313488
+  ->  HashAggregate  (cost=58464.03..58591.53 rows=123 width=256) (actual time=609.330..609.704 rows=222.00 loops=1)
+        Group Key: contracts.commodity_id, contracts.delivery_month, (SubPlan 1)
+        Filter: ((COALESCE(sum(GREATEST((contracts.quantity - contracts.delivered_quantity), '0'::numeric)) FILTER (WHERE ((contracts.side)::text = 'buy'::text)), '0'::numeric) > '0'::numeric) OR (COALESCE(sum(GREATEST((contracts.quantity - contracts.delivered_quantity), '0'::numeric)) FILTER (WHERE ((contracts.side)::text = 'sell'::text)), '0'::numeric) > '0'::numeric))
+        Batches: 1  Memory Usage: 568kB
+        Buffers: shared hit=313488
+        ->  Index Only Scan using contracts_open_by_bucket on contracts  (cost=0.42..52973.06 rows=104590 width=52) (actual time=0.043..540.320 rows=104197.00 loops=1)
+              Heap Fetches: 0
+              Index Searches: 1
+              Buffers: shared hit=313488
+              SubPlan 1
+                ->  Limit  (cost=0.41..0.48 rows=1 width=10) (actual time=0.005..0.005 rows=0.95 loops=104197)
+                      Buffers: shared hit=312592
+                      ->  Index Only Scan Backward using market_prices_one_per_day on market_prices "U0"  (cost=0.41..13.54 rows=196 width=10) (actual time=0.005..0.005 rows=0.95 loops=104197)
+                            Index Cond: ((commodity_id = contracts.commodity_id) AND (delivery_month = contracts.delivery_month) AND (as_of <= '2026-11-27'::date))
+                            Heap Fetches: 0
+                            Index Searches: 104197
+                            Buffers: shared hit=312592
+Planning Time: 0.271 ms
+Execution Time: 609.915 ms

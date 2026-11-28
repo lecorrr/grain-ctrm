@@ -1,0 +1,55 @@
+
+    SELECT t.commodity_id, t.delivery_month, t.long_qty, t.short_qty, t.long_cost, t.short_cost,
+           p.price AS market_price,
+           ROUND(t.long_cost / NULLIF(t.long_qty, 0), 2) AS avg_buy_price,
+           ROUND(t.short_cost / NULLIF(t.short_qty, 0), 2) AS avg_sell_price,
+           ROUND(p.price * (t.long_qty - t.short_qty) - (t.long_cost - t.short_cost), 2) AS mtm
+    FROM (SELECT "contracts"."commodity_id" AS "commodity_id", "contracts"."delivery_month" AS "delivery_month", COALESCE(SUM(GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0)) FILTER (WHERE "contracts"."side" = 'buy'), 0) AS "long_qty", COALESCE(SUM(GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0)) FILTER (WHERE "contracts"."side" = 'sell'), 0) AS "short_qty", COALESCE(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")) FILTER (WHERE "contracts"."side" = 'buy'), 0) AS "long_cost", COALESCE(SUM((GREATEST(("contracts"."quantity" - "contracts"."delivered_quantity"), 0) * "contracts"."price")) FILTER (WHERE "contracts"."side" = 'sell'), 0) AS "short_cost" FROM "contracts" WHERE "contracts"."status" = 'confirmed' GROUP BY 1, 2) AS t
+    LEFT JOIN LATERAL (
+        SELECT m.price
+        FROM market_prices AS m
+        WHERE m.commodity_id = t.commodity_id
+          AND m.delivery_month = t.delivery_month
+          AND m.as_of <= '2026-11-27'::date
+        ORDER BY m.as_of DESC
+        LIMIT 1
+    ) AS p ON true
+    WHERE t.long_qty > 0 OR t.short_qty > 0
+    ORDER BY t.commodity_id, t.delivery_month
+
+
+Nested Loop Left Join  (cost=10202.98..10348.64 rows=123 width=242) (actual time=54.946..58.929 rows=222.00 loops=1)
+  Buffers: shared hit=6147
+  ->  Finalize GroupAggregate  (cost=10202.57..10283.52 rows=123 width=140) (actual time=54.892..56.734 rows=222.00 loops=1)
+        Group Key: contracts.commodity_id, contracts.delivery_month
+        Filter: ((COALESCE(sum(GREATEST((contracts.quantity - contracts.delivered_quantity), '0'::numeric)) FILTER (WHERE ((contracts.side)::text = 'buy'::text)), '0'::numeric) > '0'::numeric) OR (COALESCE(sum(GREATEST((contracts.quantity - contracts.delivered_quantity), '0'::numeric)) FILTER (WHERE ((contracts.side)::text = 'sell'::text)), '0'::numeric) > '0'::numeric))
+        Buffers: shared hit=5480
+        ->  Gather Merge  (cost=10202.57..10264.64 rows=533 width=140) (actual time=54.869..55.787 rows=666.00 loops=1)
+              Workers Planned: 2
+              Workers Launched: 2
+              Buffers: shared hit=5480
+              ->  Sort  (cost=9202.54..9203.10 rows=222 width=140) (actual time=50.933..50.950 rows=222.00 loops=3)
+                    Sort Key: contracts.commodity_id, contracts.delivery_month
+                    Sort Method: quicksort  Memory: 90kB
+                    Buffers: shared hit=5480
+                    Worker 0:  Sort Method: quicksort  Memory: 89kB
+                    Worker 1:  Sort Method: quicksort  Memory: 89kB
+                    ->  Partial HashAggregate  (cost=9189.45..9193.89 rows=222 width=140) (actual time=50.695..50.821 rows=222.00 loops=3)
+                          Group Key: contracts.commodity_id, contracts.delivery_month
+                          Batches: 1  Memory Usage: 568kB
+                          Buffers: shared hit=5448
+                          Worker 0:  Batches: 1  Memory Usage: 568kB
+                          Worker 1:  Batches: 1  Memory Usage: 568kB
+                          ->  Parallel Seq Scan on contracts  (cost=0.00..7010.50 rows=43579 width=32) (actual time=0.009..15.479 rows=34732.33 loops=3)
+                                Filter: ((status)::text = 'confirmed'::text)
+                                Rows Removed by Filter: 65268
+                                Buffers: shared hit=5448
+  ->  Limit  (cost=0.41..0.48 rows=1 width=10) (actual time=0.009..0.009 rows=0.97 loops=222)
+        Buffers: shared hit=667
+        ->  Index Only Scan Backward using market_prices_one_per_day on market_prices m  (cost=0.41..13.54 rows=196 width=10) (actual time=0.008..0.008 rows=0.97 loops=222)
+              Index Cond: ((commodity_id = contracts.commodity_id) AND (delivery_month = contracts.delivery_month) AND (as_of <= '2026-11-27'::date))
+              Heap Fetches: 0
+              Index Searches: 222
+              Buffers: shared hit=667
+Planning Time: 0.298 ms
+Execution Time: 59.010 ms

@@ -1,0 +1,45 @@
+SELECT "contracts"."id", "contracts"."side", "contracts"."status", "contracts"."book_id", "contracts"."counterparty_id", "contracts"."commodity_id", "contracts"."quantity", "contracts"."tolerance_pct", "contracts"."price", "contracts"."incoterm", "contracts"."delivery_from", "contracts"."delivery_to", "contracts"."delivery_month", "contracts"."delivered_quantity", "contracts"."created_by_id", "contracts"."created_at", "contracts"."confirmed_at", "contracts"."closed_at", "books"."id", "books"."name", "counterparties"."id", "counterparties"."name", "counterparties"."country", "counterparties"."credit_limit", "counterparties"."is_active", "counterparties"."created_at", "commodities"."id", "commodities"."code", "commodities"."name" FROM "contracts" INNER JOIN "books" ON ("contracts"."book_id" = "books"."id") INNER JOIN "counterparties" ON ("contracts"."counterparty_id" = "counterparties"."id") INNER JOIN "commodities" ON ("contracts"."commodity_id" = "commodities"."id") WHERE "contracts"."id" < 150000 ORDER BY "contracts"."id" DESC LIMIT 51
+
+Limit  (cost=0.89..6.71 rows=51 width=651) (actual time=0.026..0.140 rows=51.00 loops=1)
+  Buffers: shared hit=129
+  ->  Nested Loop  (cost=0.89..17195.31 rows=150823 width=651) (actual time=0.026..0.134 rows=51.00 loops=1)
+        Buffers: shared hit=129
+        ->  Nested Loop  (cost=0.74..13431.91 rows=150823 width=383) (actual time=0.022..0.109 rows=51.00 loops=1)
+              Buffers: shared hit=117
+              ->  Nested Loop  (cost=0.58..9600.80 rows=150823 width=340) (actual time=0.018..0.052 rows=51.00 loops=1)
+                    Buffers: shared hit=25
+                    ->  Index Scan Backward using contracts_pkey on contracts  (cost=0.42..5835.44 rows=150823 width=114) (actual time=0.012..0.018 rows=51.00 loops=1)
+                          Index Cond: (id < 150000)
+                          Index Searches: 1
+                          Buffers: shared hit=5
+                    ->  Memoize  (cost=0.16..0.18 rows=1 width=226) (actual time=0.000..0.000 rows=1.00 loops=51)
+                          Cache Key: contracts.book_id
+                          Cache Mode: logical
+                          Hits: 41  Misses: 10  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                          Buffers: shared hit=20
+                          ->  Index Scan using books_pkey on books  (cost=0.15..0.17 rows=1 width=226) (actual time=0.001..0.001 rows=1.00 loops=10)
+                                Index Cond: (id = contracts.book_id)
+                                Index Searches: 10
+                                Buffers: shared hit=20
+              ->  Memoize  (cost=0.16..0.18 rows=1 width=43) (actual time=0.001..0.001 rows=1.00 loops=51)
+                    Cache Key: contracts.counterparty_id
+                    Cache Mode: logical
+                    Hits: 5  Misses: 46  Evictions: 0  Overflows: 0  Memory Usage: 7kB
+                    Buffers: shared hit=92
+                    ->  Index Scan using counterparties_pkey on counterparties  (cost=0.15..0.17 rows=1 width=43) (actual time=0.001..0.001 rows=1.00 loops=46)
+                          Index Cond: (id = contracts.counterparty_id)
+                          Index Searches: 46
+                          Buffers: shared hit=92
+        ->  Memoize  (cost=0.16..0.18 rows=1 width=268) (actual time=0.000..0.000 rows=1.00 loops=51)
+              Cache Key: contracts.commodity_id
+              Cache Mode: logical
+              Hits: 45  Misses: 6  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+              Buffers: shared hit=12
+              ->  Index Scan using commodities_pkey on commodities  (cost=0.15..0.17 rows=1 width=268) (actual time=0.001..0.001 rows=1.00 loops=6)
+                    Index Cond: (id = contracts.commodity_id)
+                    Index Searches: 6
+                    Buffers: shared hit=12
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.489 ms
+Execution Time: 0.174 ms
