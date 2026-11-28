@@ -20,20 +20,31 @@ from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import connection, transaction
-from django.db.models import Count, Q
+from django.db.models import (
+    Count,
+    DecimalField,
+    F,
+    OuterRef,
+    Q,
+    QuerySet,
+    Subquery,
+    Sum,
+    Value,
+)
+from django.db.models.functions import Coalesce, NullIf, Round
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 
 from grain_ctrm.accounts.models import User
 from grain_ctrm.demo.management.commands.seed_volume import DEFAULT_AS_OF
 from grain_ctrm.market.models import MarketPrice
-from grain_ctrm.refdata.models import Book
+from grain_ctrm.refdata.models import Book, Counterparty
 from grain_ctrm.risk.exposure import counterparty_exposure
 from grain_ctrm.risk.models import PositionSnapshot
 from grain_ctrm.risk.positions import position_buckets
 from grain_ctrm.risk.snapshots import snapshot_positions
 from grain_ctrm.trading.models import Contract, Side, Status
-from grain_ctrm.trading.queries import open_notional_of
+from grain_ctrm.trading.queries import open_notional, open_notional_of
 from grain_ctrm.trading.serializers import ContractSerializer
 from grain_ctrm.trading.tasks import reconcile_delivered_quantities
 
@@ -257,7 +268,10 @@ def build_cases(as_of: date) -> list[Case]:
         Case(
             "exposure",
             "Credit exposure report",
-            (Variant("as built", lambda: list(counterparty_exposure())),),
+            (
+                Variant("one join and GROUP BY", lambda: list(counterparty_exposure())),
+                Variant("subquery per counterparty", lambda: list(_exposure_by_subquery())),
+            ),
         ),
         Case(
             "reconcile",
@@ -339,6 +353,32 @@ def _buckets_in_python(as_of: date, *, by_book: bool) -> list[dict[str, Any]]:
             }
         )
     return result
+
+
+def _exposure_by_subquery() -> QuerySet[Counterparty]:
+    """The first version of the report: the ORM inlines the subquery wherever the
+    annotation is used, so it runs three times per counterparty."""
+    per_counterparty = (
+        Contract.objects.filter(counterparty=OuterRef("pk"), status=Status.CONFIRMED)
+        .values("counterparty")
+        .annotate(total=Sum(open_notional()))
+        .values("total")
+    )
+    money = DecimalField(max_digits=19, decimal_places=2)
+    return (
+        Counterparty.objects.annotate(
+            open_notional=Round(
+                Coalesce(Subquery(per_counterparty, output_field=money), Value(Decimal(0))), 2
+            )
+        )
+        .filter(open_notional__gt=0)
+        .annotate(
+            utilisation_pct=Round(
+                F("open_notional") * 100 / NullIf(F("credit_limit"), Value(Decimal(0))), 1
+            )
+        )
+        .order_by(F("utilisation_pct").desc(nulls_first=True), "name")
+    )
 
 
 def _snapshot_in_python(as_of: date) -> int:
