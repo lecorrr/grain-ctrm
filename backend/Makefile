@@ -14,7 +14,7 @@ MANAGE := $(RUN) python manage.py
 TEST_SETTINGS := --settings=grain_ctrm.test_settings
 
 .PHONY: install check lint fmt types imports migrations schema test audit run worker beat seed \
-	perf-load perf
+	e2e-server perf-load perf
 
 install:
 	uv sync --locked
@@ -62,6 +62,15 @@ beat:
 seed:
 	$(APP_ENV) $(MANAGE) migrate --noinput
 	$(APP_ENV) $(MANAGE) seed_demo
+
+## The API as the Playwright tests expect it: demo users with a known password, and a login
+## throttle that lets a whole suite sign in.
+E2E_PASSWORD ?= demo-password-2026
+e2e-server:
+	$(APP_ENV) $(MANAGE) migrate --noinput
+	$(APP_ENV) $(MANAGE) seed_demo --password $(E2E_PASSWORD)
+	$(APP_ENV) DJANGO_SECURE_COOKIES=false LOGIN_THROTTLE_RATE=1000/min \
+		$(MANAGE) runserver 127.0.0.1:8000
 
 ## Performance work runs on its own database, ctrm_perf, with 300,000 contracts.
 PERF_DATABASE_URL ?= postgres://ctrm:$(POSTGRES_PASSWORD)@127.0.0.1:5438/ctrm_perf

@@ -9,6 +9,7 @@ GENERATED = {
     "DJANGO_SECRET_KEY": lambda: secrets.token_urlsafe(50),
     # Hex, so the password is safe inside a database URL and a Makefile.
     "POSTGRES_PASSWORD": lambda: secrets.token_hex(24),
+    "GRAFANA_ADMIN_PASSWORD": lambda: secrets.token_urlsafe(18),
 }
 
 

@@ -1,0 +1,196 @@
+# Everything for a local run. Ports are published on 127.0.0.1 only, on numbers that do not
+# clash with other local databases. Create .env first: python3 scripts/make_env.py
+name: grain-ctrm
+
+x-backend: &backend
+  build: ./backend
+  image: grain-ctrm-backend:local
+  user: "10001:10001"
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+# Only what the backend needs from .env; the database and Grafana passwords stay out.
+x-backend-env: &backend-env
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?run scripts/make_env.py first}
+  # Prometheus scrapes the API as http://web:8000.
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1},web
+  DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
+  DJANGO_SECURE_COOKIES: ${DJANGO_SECURE_COOKIES:-true}
+  DATABASE_URL: postgres://ctrm:${POSTGRES_PASSWORD:?run scripts/make_env.py first}@postgres:5432/ctrm
+  REDIS_URL: redis://redis:6379/0
+  MARKET_DATA_PROVIDER: ${MARKET_DATA_PROVIDER:-synthetic}
+  LOGIN_THROTTLE_RATE: ${LOGIN_THROTTLE_RATE:-10/min}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-local}
+  # Requests arrive through nginx.
+  NUM_PROXIES: "1"
+
+services:
+  postgres:
+    image: postgres:18
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - track_io_timing=on
+    environment:
+      POSTGRES_DB: ctrm
+      POSTGRES_USER: ctrm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/make_env.py first}
+    # Parallel queries need more shared memory than Docker's 64 MB default.
+    shm_size: 256mb
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/18/docker: mount the parent.
+      - postgres-data:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:5438:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ctrm -d ctrm"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:6385:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    <<: *backend
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    environment:
+      <<: *backend-env
+      DB_STATEMENT_TIMEOUT_MS: "0"
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      # One metrics directory shared by the gunicorn workers; a fresh tmpfs at every start.
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
+    tmpfs:
+      - /tmp
+      - /tmp/prometheus
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=5)
+      interval: 10s
+      timeout: 6s
+      retries: 6
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "grain_ctrm", "worker", "--loglevel=INFO", "--concurrency=2"]
+    environment:
+      <<: *backend-env
+      DB_STATEMENT_TIMEOUT_MS: "120000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  # Exactly one beat: it starts the close of day and the nightly reconciliation.
+  beat:
+    <<: *backend
+    command:
+      ["celery", "-A", "grain_ctrm", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+    environment: *backend-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    image: grain-ctrm-frontend:local
+    ports:
+      - "127.0.0.1:8040:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  # docker compose --profile observability up -d
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9040:9090"
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:12.0.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run scripts/make_env.py first}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3040:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  postgres-data:
+  prometheus-data:
+  grafana-data:
