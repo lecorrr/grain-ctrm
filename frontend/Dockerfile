@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # glibc, as in development and CI: Angular's build cache loads a native lmdb binary.
-FROM node:22-slim AS build
+FROM node:25-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci
