@@ -110,12 +110,18 @@ Performance work has its own database and commands; see
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | host names the app answers to |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | origins allowed to post, such as `https://ctrm.example.com` |
 | `DJANGO_SECURE_COOKIES` | `true` | send cookies over HTTPS only |
+| `DJANGO_DEBUG` | `false` | Django's debug pages; never on in production |
 | `DB_STATEMENT_TIMEOUT_MS` | `15000` | longest SQL statement; workers get 120000 |
+| `DB_CONN_MAX_AGE` | `60` | seconds a database connection is kept for reuse |
 | `MARKET_DATA_PROVIDER` | `synthetic` | `synthetic`, or `csv` for `prices-YYYY-MM-DD.csv` files |
 | `MARKET_DATA_DIR` | `market-data/` | where the `csv` provider looks |
+| `DJANGO_STATIC_ROOT` | `staticfiles/` | where `collectstatic` writes; the image uses `/app/staticfiles` |
 | `LOGIN_THROTTLE_RATE` | `10/min` | sign-in attempts per client address |
 | `NUM_PROXIES` | `0` | proxies in front of the app; their `X-Forwarded-For` and `X-Forwarded-Proto` are trusted |
+| `LOG_LEVEL` | `INFO` | lowest level written to the JSON log |
 | `SENTRY_DSN` | empty | report errors to Sentry when set |
+| `SENTRY_ENVIRONMENT` | `production` | environment name on Sentry events |
+| `SENTRY_TRACES_SAMPLE_RATE` | `0.0` | share of requests traced in Sentry |
 | `PROMETHEUS_MULTIPROC_DIR` | empty | where gunicorn workers share metrics; must be writable, or the app does not start |
 | `WEB_CONCURRENCY` | `3` in Compose | gunicorn worker processes |
 
