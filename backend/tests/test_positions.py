@@ -3,13 +3,13 @@ from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 from typing import Any
 
 import pytest
-from django.db import transaction
+from django.db import connection, transaction
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from rest_framework.test import APIClient
 
 from grain_ctrm.refdata.models import Book, Commodity
-from grain_ctrm.risk.positions import position_buckets
+from grain_ctrm.risk.positions import position_buckets, position_buckets_sql
 from grain_ctrm.trading.models import Contract, Side, Status
 from tests.factories import NOW, CommodityFactory, ContractFactory, MarketPriceFactory
 
@@ -236,3 +236,25 @@ def test_bucket_mtm_equals_the_sum_of_contract_valuations(
         JANUARY if t["january"] else DECEMBER for t in terms if t["delivered"] < t["quantity"]
     }
     assert actual == {m: v for m, v in expected.items() if m in open_months}
+
+
+def test_market_price_is_looked_up_once_per_bucket_not_per_contract(
+    book: Book, wheat: Commodity
+) -> None:
+    for _ in range(5):
+        contract(book, wheat, quantity=100)
+    MarketPriceFactory.create(commodity=wheat, delivery_month=DECEMBER)
+    sql, params = position_buckets_sql(as_of=AS_OF)
+
+    with connection.cursor() as cursor:
+        cursor.execute(f"EXPLAIN (ANALYZE, FORMAT JSON) {sql}", params)
+        [[plan]] = cursor.fetchall()
+
+    price_scans = [
+        n for n in plan_nodes(plan[0]["Plan"]) if n.get("Relation Name") == "market_prices"
+    ]
+    assert [n["Actual Loops"] for n in price_scans] == [1]
+
+
+def plan_nodes(node: dict[str, Any]) -> list[dict[str, Any]]:
+    return [node, *(n for child in node.get("Plans", []) for n in plan_nodes(child))]
