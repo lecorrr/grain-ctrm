@@ -110,7 +110,7 @@ source is a new class there and a new value of `MARKET_DATA_PROVIDER`.
 | Boundary | What could go wrong | Decision |
 |---|---|---|
 | Browser to nginx | session theft, clickjacking, injected scripts | session cookie only, CSP without inline scripts, `frame-ancestors 'none'` |
-| nginx to Django | spoofed client address beating the login throttle | `NUM_PROXIES=1`, so only nginx's `X-Forwarded-For` entry counts |
+| nginx to Django | a spoofed client address beating the login throttle, or a spoofed scheme | `NUM_PROXIES=1`: only nginx's `X-Forwarded-For` entry counts, and `X-Forwarded-Proto` is read only behind a proxy |
 | Request to data | a trader reading or changing another book | querysets filtered by book membership, re-checked in the services; tests cover every route |
 | Concurrent requests | two confirmations sharing one credit line, over-delivery | row locks, constraints, tests with real concurrent transactions |
 | Price file to database | a partial or wrong curve valuing positions | the whole file is refused on any bad line |

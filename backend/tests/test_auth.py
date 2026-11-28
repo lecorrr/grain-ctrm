@@ -1,5 +1,6 @@
 import pytest
 from django.core.cache import cache
+from pytest_django import Settings
 from rest_framework.test import APIClient
 
 from grain_ctrm.accounts.models import User
@@ -39,6 +40,19 @@ def test_login_rejects_a_request_without_csrf_token(trader: User) -> None:
     response = client.post("/api/v1/auth/login/", {"username": "trader", "password": PASSWORD})
 
     assert response.status_code == 403
+
+
+def test_forwarded_scheme_counts_only_behind_a_proxy(trader: User, settings: Settings) -> None:
+    # Over HTTPS the CSRF check also requires a Referer, so a client able to claim HTTPS
+    # would change which checks apply to it.
+    login = {"username": "trader", "password": PASSWORD}
+
+    direct = csrf_client().post("/api/v1/auth/login/", login, HTTP_X_FORWARDED_PROTO="https")
+    settings.SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    proxied = csrf_client().post("/api/v1/auth/login/", login, HTTP_X_FORWARDED_PROTO="https")
+
+    assert direct.status_code == 200
+    assert proxied.status_code == 403
 
 
 @pytest.mark.parametrize(

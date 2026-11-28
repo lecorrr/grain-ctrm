@@ -114,7 +114,7 @@ Performance work has its own database and commands; see
 | `MARKET_DATA_PROVIDER` | `synthetic` | `synthetic`, or `csv` for `prices-YYYY-MM-DD.csv` files |
 | `MARKET_DATA_DIR` | `market-data/` | where the `csv` provider looks |
 | `LOGIN_THROTTLE_RATE` | `10/min` | sign-in attempts per client address |
-| `NUM_PROXIES` | `0` | proxies in front of the app, for client addresses |
+| `NUM_PROXIES` | `0` | proxies in front of the app; their `X-Forwarded-For` and `X-Forwarded-Proto` are trusted |
 | `SENTRY_DSN` | empty | report errors to Sentry when set |
 
 A price file has the header `commodity,delivery_month,price`, one row per commodity and
