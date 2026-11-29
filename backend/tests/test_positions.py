@@ -128,6 +128,17 @@ def test_traders_see_positions_of_their_books_only(
     assert other["rows"] == []
 
 
+def test_book_id_no_book_can_have_gives_an_empty_report(
+    risk_client: APIClient, book: Book, wheat: Commodity
+) -> None:
+    contract(book, wheat, quantity=100)
+
+    response = risk_client.get("/api/v1/positions/", {"book": str(2**63)})
+
+    assert response.status_code == 200
+    assert response.json()["rows"] == []
+
+
 def test_risk_manager_sees_every_book_or_one(
     risk_client: APIClient, book: Book, other_book: Book, wheat: Commodity
 ) -> None:

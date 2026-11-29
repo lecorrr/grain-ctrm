@@ -3,11 +3,11 @@ from typing import Any
 from rest_framework import serializers
 
 from grain_ctrm.market.models import MarketPrice
-from grain_ctrm.refdata.models import Commodity
+from grain_ctrm.refdata.fields import CommodityField
 
 
 class CurveQuerySerializer(serializers.Serializer[None]):
-    commodity = serializers.SlugRelatedField(slug_field="code", queryset=Commodity.objects.all())
+    commodity = CommodityField()
     as_of = serializers.DateField(required=False)
 
 

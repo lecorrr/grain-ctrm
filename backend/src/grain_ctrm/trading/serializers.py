@@ -9,6 +9,7 @@ from rest_framework import serializers
 
 from grain_ctrm.accounts.models import User
 from grain_ctrm.core.fields import money_field, tonnes_field
+from grain_ctrm.refdata.fields import CommodityField
 from grain_ctrm.refdata.models import Book, Commodity, Counterparty
 from grain_ctrm.trading.models import Contract, Delivery, Incoterm, Side
 
@@ -101,7 +102,7 @@ class ContractCreateSerializer(_TermsSerializer):
     counterparty = serializers.PrimaryKeyRelatedField(
         queryset=Counterparty.objects.filter(is_active=True)
     )
-    commodity = serializers.SlugRelatedField(slug_field="code", queryset=Commodity.objects.all())
+    commodity = CommodityField()
     tolerance_pct = serializers.DecimalField(
         max_digits=4,
         decimal_places=2,

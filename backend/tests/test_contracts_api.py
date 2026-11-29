@@ -62,6 +62,7 @@ def test_create_contract_as_draft(trader_client: APIClient, new_contract: Payloa
         ({"incoterm": "XYZ"}, "incoterm"),
         ({"side": "hold"}, "side"),
         ({"commodity": "GOLD"}, "commodity"),
+        ({"commodity": "WH\x00EAT"}, "commodity"),
         ({"delivery_to": "2026-12-04"}, "delivery_to"),
         ({"delivery_from": "not-a-date"}, "delivery_from"),
     ],

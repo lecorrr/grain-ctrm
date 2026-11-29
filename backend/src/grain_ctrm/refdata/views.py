@@ -1,8 +1,8 @@
 from rest_framework import mixins, viewsets
-from rest_framework.pagination import CursorPagination
 from rest_framework.permissions import IsAuthenticated
 
 from grain_ctrm.accounts.access import authenticated_user
+from grain_ctrm.core.pagination import CheckedCursorPagination
 from grain_ctrm.core.permissions import ModelPermissions
 from grain_ctrm.refdata.filters import CounterpartyFilter
 from grain_ctrm.refdata.models import Book, BookQuerySet, Commodity, Counterparty
@@ -35,7 +35,7 @@ class BookViewSet(mixins.ListModelMixin, viewsets.GenericViewSet[Book]):
         return Book.objects.visible_to(user).with_can_trade(user)
 
 
-class _ByNamePagination(CursorPagination):
+class _ByNamePagination(CheckedCursorPagination):
     ordering = "name"
     page_size = 50
     page_size_query_param = "page_size"

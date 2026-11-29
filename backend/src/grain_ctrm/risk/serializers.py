@@ -4,7 +4,8 @@ from typing import Any
 from rest_framework import serializers
 
 from grain_ctrm.core.fields import money_field, tonnes_field
-from grain_ctrm.refdata.models import Commodity, Counterparty
+from grain_ctrm.refdata.fields import CommodityField
+from grain_ctrm.refdata.models import Counterparty
 
 MAX_HISTORY = timedelta(days=400)
 
@@ -12,9 +13,7 @@ MAX_HISTORY = timedelta(days=400)
 class PositionQuerySerializer(serializers.Serializer[None]):
     as_of = serializers.DateField(required=False)
     book = serializers.IntegerField(required=False, min_value=1)
-    commodity = serializers.SlugRelatedField(
-        slug_field="code", queryset=Commodity.objects.all(), required=False
-    )
+    commodity = CommodityField(required=False)
 
 
 class PositionRowSerializer(serializers.Serializer[Any]):
@@ -46,7 +45,7 @@ class PositionReportSerializer(serializers.Serializer[Any]):
 
 
 class HistoryQuerySerializer(serializers.Serializer[None]):
-    commodity = serializers.SlugRelatedField(slug_field="code", queryset=Commodity.objects.all())
+    commodity = CommodityField()
     date_from = serializers.DateField()
     date_to = serializers.DateField()
     book = serializers.IntegerField(required=False, min_value=1)
@@ -67,8 +66,9 @@ class HistoryPointSerializer(serializers.Serializer[Any]):
 
 class ExposureSerializer(serializers.ModelSerializer[Counterparty]):
     open_notional = money_field(read_only=True)
+    # No digit limit: a credit line cut below what is already open goes far past 100%.
     utilisation_pct = serializers.DecimalField(
-        max_digits=7, decimal_places=1, read_only=True, allow_null=True
+        max_digits=None, decimal_places=1, read_only=True, allow_null=True
     )
 
     class Meta:

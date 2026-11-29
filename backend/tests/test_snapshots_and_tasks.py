@@ -129,3 +129,15 @@ def test_exposure_ranks_counterparties_by_used_credit(risk_client: APIClient, bo
         ("450000.00", "90.0"),
         ("20000.00", "0.2"),
     ]
+
+
+def test_exposure_shows_a_credit_line_cut_far_below_its_use(
+    risk_client: APIClient, book: Book
+) -> None:
+    contract = ContractFactory.create(book=book, confirmed=True, quantity=100, price=200)
+    contract.counterparty.credit_limit = Decimal("1.00")
+    contract.counterparty.save()
+
+    [row] = risk_client.get("/api/v1/exposure/").json()
+
+    assert (row["open_notional"], row["utilisation_pct"]) == ("20000.00", "2000000.0")

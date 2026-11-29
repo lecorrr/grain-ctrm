@@ -17,6 +17,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from django.core.exceptions import EmptyResultSet
 from django.db import connection
 from django.db.models import Q, QuerySet, Sum, Value
 
@@ -63,9 +64,14 @@ def position_buckets(
 
     `books=None` means every book. Market prices are the latest published by `as_of`.
     """
-    sql, params = position_buckets_sql(
-        as_of=as_of, books=books, commodity_id=commodity_id, by_book=by_book
-    )
+    try:
+        sql, params = position_buckets_sql(
+            as_of=as_of, books=books, commodity_id=commodity_id, by_book=by_book
+        )
+    except EmptyResultSet:
+        # Django can tell from the filters alone that no contract matches, such as a book id
+        # past the column's range, and then compiles no SQL; a queryset would just be empty.
+        return []
     with connection.cursor() as cursor:
         cursor.execute(sql, params)
         names = [column.name for column in cursor.description]
