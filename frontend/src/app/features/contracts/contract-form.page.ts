@@ -26,7 +26,10 @@ import { ContractsApi } from './contracts.api';
 
 type FieldName = keyof ContractFormPage['form']['controls'];
 
-/** What each field needs, shown under it once it was touched and is still invalid. */
+/**
+ * What each field needs, shown under it once it was touched and is still invalid. The fields
+ * listed here also show the server's messages under them.
+ */
 const FIELD_HINTS: Partial<Record<FieldName, string>> = {
   book: 'Choose one of your books.',
   counterparty: 'Choose a counterparty.',
@@ -37,6 +40,14 @@ const FIELD_HINTS: Partial<Record<FieldName, string>> = {
   delivery_from: 'Pick the first day of delivery.',
   delivery_to: 'Pick the last day of delivery.',
 };
+
+const REFUSED_FIELDS = 'Not saved. Check the messages under the fields.';
+
+/** Whether every field the server refused shows its messages under it. */
+function shownUnderFields(fields: FieldErrors): boolean {
+  const names = Object.keys(fields);
+  return names.length > 0 && names.every((name) => name in FIELD_HINTS);
+}
 
 @Component({
   selector: 'app-contract-form-page',
@@ -107,8 +118,9 @@ export class ContractFormPage {
       .subscribe({
         next: (contract) => void this.router.navigate(['/contracts', contract.id]),
         error: (error: unknown) => {
-          this.serverErrors.set(fieldErrors(error));
-          this.error.set(errorMessage(error));
+          const fields = fieldErrors(error);
+          this.serverErrors.set(fields);
+          this.error.set(shownUnderFields(fields) ? REFUSED_FIELDS : errorMessage(error));
           this.saving.set(false);
         },
       });

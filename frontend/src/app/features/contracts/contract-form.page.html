@@ -11,8 +11,8 @@
   <form class="panel form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <fieldset class="side">
       <legend>Side</legend>
-      <label><input type="radio" formControlName="side" value="buy" /> Purchase</label>
-      <label><input type="radio" formControlName="side" value="sell" /> Sale</label>
+      <label><input type="radio" name="side" formControlName="side" value="buy" /> Purchase</label>
+      <label><input type="radio" name="side" formControlName="side" value="sell" /> Sale</label>
     </fieldset>
 
     <div class="form-grid">
