@@ -13,7 +13,8 @@ has the numbers and the query plans.
 
 - **Contracts** go from draft to confirmed to completed (or cancelled). Confirming checks the
   counterparty's credit limit under a row lock, so two traders cannot spend the same
-  headroom. Every rule is also a named constraint in PostgreSQL.
+  headroom. Quantities over 10,000,000 t and prices over 100,000 USD/t are refused as
+  mistyped. Every rule is also a named constraint in PostgreSQL.
 - **Deliveries** are weighbridge tickets. A contract accepts its quantity plus or minus its
   tolerance (5% by default), and completes once the minimum is in.
 - **Positions** show open tonnes per commodity and delivery month, valued at the latest

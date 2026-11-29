@@ -56,8 +56,10 @@ def test_create_contract_as_draft(trader_client: APIClient, new_contract: Payloa
         ({"quantity": "0"}, "quantity"),
         ({"quantity": "-5"}, "quantity"),
         ({"quantity": "10.0005"}, "quantity"),
+        ({"quantity": "10000000.001"}, "quantity"),
         ({"price": "0"}, "price"),
         ({"price": "230.123"}, "price"),
+        ({"price": "100000.01"}, "price"),
         ({"tolerance_pct": "10.01"}, "tolerance_pct"),
         ({"incoterm": "XYZ"}, "incoterm"),
         ({"side": "hold"}, "side"),
@@ -74,6 +76,43 @@ def test_create_rejects_invalid_terms(
 
     assert response.status_code == 400
     assert field in response.json()
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("quantity", "20000000", "At most 10,000,000 t in one contract."),
+        ("price", "231000", "At most 100,000 USD per tonne."),
+    ],
+)
+def test_terms_above_the_limits_say_what_the_limit_is(
+    trader_client: APIClient, new_contract: Payload, field: str, value: str, message: str
+) -> None:
+    response = trader_client.post("/api/v1/contracts/", new_contract(**{field: value}))
+
+    assert response.json() == {field: [message]}
+
+
+def test_contract_on_the_largest_terms_shows_in_every_report(
+    trader_client: APIClient,
+    risk_client: APIClient,
+    new_contract: Payload,
+    counterparty: Counterparty,
+) -> None:
+    counterparty.credit_limit = Decimal("1000000000000.00")
+    counterparty.save()
+    largest = new_contract(quantity="10000000.000", tolerance_pct="10.00", price="100000.00")
+
+    contract = trader_client.post("/api/v1/contracts/", largest).json()
+    confirmed = trader_client.post(f"/api/v1/contracts/{contract['id']}/confirm/")
+
+    assert confirmed.status_code == 200
+    assert confirmed.json()["max_quantity"] == "11000000.000"
+    detail = f"/api/v1/contracts/{contract['id']}/"
+    for path in ["/api/v1/contracts/", detail, "/api/v1/positions/"]:
+        assert trader_client.get(path).status_code == 200
+    [exposure] = risk_client.get("/api/v1/exposure/").json()
+    assert (exposure["open_notional"], exposure["utilisation_pct"]) == ("1000000000000.00", "100.0")
 
 
 def test_create_in_a_book_the_trader_cannot_see_is_rejected_as_unknown(

@@ -11,7 +11,14 @@ from grain_ctrm.accounts.models import User
 from grain_ctrm.core.fields import money_field, tonnes_field
 from grain_ctrm.refdata.fields import CommodityField
 from grain_ctrm.refdata.models import Book, Commodity, Counterparty
-from grain_ctrm.trading.models import Contract, Delivery, Incoterm, Side
+from grain_ctrm.trading.models import (
+    MAX_PRICE,
+    MAX_QUANTITY,
+    Contract,
+    Delivery,
+    Incoterm,
+    Side,
+)
 
 
 class _BookRefSerializer(serializers.ModelSerializer[Book]):
@@ -75,11 +82,19 @@ def _check_period(delivery_from: date, delivery_to: date) -> None:
 
 
 class _TermsSerializer(serializers.Serializer[Contract]):
-    quantity = tonnes_field(min_value=Decimal("0.001"))
+    quantity = tonnes_field(
+        min_value=Decimal("0.001"),
+        max_value=MAX_QUANTITY,
+        error_messages={"max_value": f"At most {MAX_QUANTITY:,} t in one contract."},
+    )
     tolerance_pct = serializers.DecimalField(
         max_digits=4, decimal_places=2, min_value=Decimal(0), max_value=Decimal(10)
     )
-    price = money_field(min_value=Decimal("0.01"))
+    price = money_field(
+        min_value=Decimal("0.01"),
+        max_value=MAX_PRICE,
+        error_messages={"max_value": f"At most {MAX_PRICE:,} USD per tonne."},
+    )
     incoterm = serializers.ChoiceField(choices=Incoterm.choices)
     delivery_from = serializers.DateField()
     delivery_to = serializers.DateField()

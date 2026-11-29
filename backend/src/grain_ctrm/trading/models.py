@@ -23,6 +23,13 @@ class MonthStart(models.Func):
     output_field = models.DateField()
 
 
+# Upper limits for contract terms. No grain contract comes near them; they stop a mistyped
+# figure and keep what follows from the terms, such as the tolerance band and the
+# notional, within the precision the database and the API carry.
+MAX_QUANTITY = Decimal(10_000_000)  # tonnes
+MAX_PRICE = Decimal(100_000)  # USD per tonne
+
+
 class Side(models.TextChoices):
     BUY = "buy", "Purchase"
     SELL = "sell", "Sale"
@@ -107,7 +114,13 @@ class Contract(models.Model):
                 condition=Q(incoterm__in=Incoterm.values), name="contracts_incoterm_valid"
             ),
             models.CheckConstraint(condition=Q(quantity__gt=0), name="contracts_quantity_positive"),
+            models.CheckConstraint(
+                condition=Q(quantity__lte=MAX_QUANTITY), name="contracts_quantity_within_limit"
+            ),
             models.CheckConstraint(condition=Q(price__gt=0), name="contracts_price_positive"),
+            models.CheckConstraint(
+                condition=Q(price__lte=MAX_PRICE), name="contracts_price_within_limit"
+            ),
             models.CheckConstraint(
                 condition=Q(tolerance_pct__gte=0, tolerance_pct__lte=10),
                 name="contracts_tolerance_in_range",
